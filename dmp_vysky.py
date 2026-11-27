@@ -24,8 +24,6 @@ def sheet(f):
         tree = shapely.STRtree(shapely.points(X[m], Y[m])); zz = Z[m]
         pi, ti = tree.query(polys, predicate='contains')
         order = np.argsort(pi); pi, ti = pi[order], ti[order]
-        for k, g in zip(*np.unique(pi, return_index=True)):
-            pass
         u, st = np.unique(pi, return_index=True); st = list(st) + [len(pi)]
         for j, k in enumerate(u): out.setdefault(int(k), [[], []])[key] = zz[ti[st[j]:st[j + 1]]].tolist()
     return out
