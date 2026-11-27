@@ -10,6 +10,7 @@ from PIL import Image, ImageDraw, ImageFilter
 import geo
 from geo import HALF, HREF
 from nastroje.tabulky import radky
+from numpy.lib.stride_tricks import sliding_window_view
 
 DATA = sys.argv[1] if len(sys.argv) > 1 else 'data'
 CHUNK = tuple(int(v) for v in sys.argv[2].split(',')) if len(sys.argv) > 2 else (0, 0)
@@ -138,8 +139,7 @@ def dem_sampler():
         big[(y - ys[0]) * 256:(y - ys[0] + 1) * 256, (x - xs[0]) * 256:(x - xs[0] + 1) * 256] = a
     # oprava zdrojových dat: Terrarium má na švech dlaždic SRTM (např. poledník 15° v. d.) úzké pruhy o desítky metrů níž
     # -> body výrazně pod mediánem okolí 7 × 7 se nahradí mediánem (skutečné rokle mají šířku víc pixelů a zůstanou)
-    from numpy.lib.stride_tricks import sliding_window_view as _sw
-    med = np.median(_sw(np.pad(big, 3, mode='edge'), (7, 7)), axis=(2, 3))
+    med = np.median(sliding_window_view(np.pad(big, 3, mode='edge'), (7, 7)), axis=(2, 3))
     pit = big < med - 12
     big = np.where(pit, med, big)
     if pit.any(): print('oprava terénu (pruhy ve zdrojových datech)', int(pit.sum()), 'bodů')
@@ -166,7 +166,6 @@ NE = N + 2 * MS
 RE = HALF + MS * STEP
 gx, gy = np.meshgrid(np.linspace(-RE, RE, NE), np.linspace(RE, -RE, NE))
 HX = dem(gx, gy)
-from numpy.lib.stride_tricks import sliding_window_view
 _hook('terrain')
 HX = sliding_window_view(np.pad(HX, 1, mode='edge'), (3, 3)).mean(axis=(2, 3))
 HMIN = HREF; HX = HX - HMIN              # společná výška pro všechny čtverce
@@ -243,7 +242,7 @@ def _green_share(g):
     return float(z_[np.clip(((h_[1] - (ys_[inside] + CY)) / h_[2]).astype(int), 0, z_.shape[0] - 1), np.clip(((xs_[inside] + CX - h_[0]) / h_[2]).astype(int), 0, z_.shape[1] - 1)].mean())
 _GZ = None
 if os.path.exists('build/zelen_maska.png'):
-    _gz = np.asarray(Image.open('build/zelen_maska.png')) > 0
+    _gz = _zm = np.asarray(Image.open('build/zelen_maska.png')) > 0      # _zm: bez lesa, pro trávu na zpevněných plochách níž
     if os.path.exists('build/les_maska.png'):                   # koruny stromů jsou tmavé a maska zeleně je nepočítá
         _lz = np.asarray(Image.open('build/les_maska.png')) > 0
         if _lz.shape == _gz.shape: _gz = _gz | _lz
@@ -256,7 +255,7 @@ for _, r in lu.iterrows():
     if k: fill(r.geom, C[k], block=block_)
 # zpevněné plochy z dat, které jsou na ortofotu zelené, jsou tráva (nastroje/povrchy.py)
 if os.path.exists('build/zelen_maska.png'):
-    _zm = np.asarray(Image.open('build/zelen_maska.png')) > 0; _x0, _y1, _m = json.load(open('build/zelen_maska.json', encoding='utf-8'))['x0y1m']
+    _x0, _y1, _m = _GZ[1]
     _c = (np.arange(TWE) + 0.5) * TEX_RES - HE
     _mx = np.clip(((_c + CX - _x0) / _m).astype(int), 0, _zm.shape[1] - 1); _my = np.clip(((_y1 - (-_c + CY)) / _m).astype(int), 0, _zm.shape[0] - 1)
     _a = np.array(cls); _hit = _zm[np.ix_(_my, _mx)] & np.isin(_a, [C['paved'], C['industrial']])
@@ -1066,14 +1065,20 @@ def density(pt, r=70.0):
     return float(barea[[i for i in bcent.query(q) if q.contains(bcent.geometries[i])]].sum()) / q.area
 
 
-def group_med(pb, med):
-    """společná změřená výška navazujících sekcí"""
+def _group(pb):
+    """indexy navazujících budov (do 0,8 m od sebe, nejvýš 60)"""
     seen, todo = set(), [i for i in btree.query(pb) if bpolys[i].intersects(pb)]
     while todo and len(seen) < 60:
         i = todo.pop()
         if i in seen: continue
         seen.add(i); q = bpolys[i].buffer(0.8)
         todo += [j for j in btree.query(q) if j not in seen and bpolys[j].intersects(q)]
+    return seen
+
+
+def group_med(pb, med):
+    """společná změřená výška navazujících sekcí"""
+    seen = _group(pb)
     v = [bdmp[i] for i in seen if bdmp[i]]
     return float(np.median(v)) if v else med
 
@@ -1086,12 +1091,7 @@ def rect_dims(p):
 
 def group_key(pb):
     """klíč skupiny navazujících budov (nejmenší souřadnice) – stejná barva sekcí jednoho domu ve všech čtvercích"""
-    seen, todo = set(), [i for i in btree.query(pb) if bpolys[i].intersects(pb)]
-    while todo and len(seen) < 60:
-        i = todo.pop()
-        if i in seen: continue
-        seen.add(i); q = bpolys[i].buffer(0.8)
-        todo += [j for j in btree.query(q) if j not in seen and bpolys[j].intersects(q)]
+    seen = _group(pb)
     m = min((bpolys[i].bounds[0], bpolys[i].bounds[1]) for i in seen)
     return wkey(*m)
 
@@ -1510,7 +1510,6 @@ if hk:
                 if np.linalg.norm(e1) < np.linalg.norm(e2): e1, e2 = e2, e1
                 hq['parts'] = [[round(o.centroid.x, 2), round(o.centroid.y, 2), round(math.atan2(e1[1], e1[0]), 4), round(float(np.linalg.norm(e1)), 2), round(float(np.linalg.norm(e2)), 2)]]
                 hq['r'] = 'hipped'; hq['rh'] = round(min(np.linalg.norm(e2) / 2 * math.tan(math.radians(40)), 7), 2)
-                hq['e'] = round(hq['e'] - 0.0, 2)
             print('velitelství kasáren', hq['id'])
 print('budov', len(buildings), 'z toho od sousedů', sum(1 for b in buildings if b.get('gh')), 'komínů', len(chimneys))
 
@@ -1934,7 +1933,7 @@ json.dump({'chunk': CHUNK, 'center': [CX, CY], 'half': HALF, 'step': STEP, 'n': 
            'herds': herds_out,
            'xmas': xmas, 'rinks': rinks, 'stalls': stalls,
            'play': [[round(float(x), 2), round(float(y), 2), round(float(ground(x, y)), 2), round(a, 3), t] for x, y, a, t in play],
-           'bridges': [{'p': run, 'w': D[4], 'k': D[5], 'c': D[6], 'wtr': D[8] if len(D) > 8 else 0} for D in DECKS if D[0].intersects(EXT)
+           'bridges': [{'p': run, 'w': D[4], 'k': D[5], 'c': D[6], 'wtr': D[8]} for D in DECKS if D[0].intersects(EXT)
                        for run in deck_runs([[*q, round(float(g_), 2)] for q, g_ in zip(deck_line(D), D[3])])]},
           open(f'{OUT}/scene.json', 'w'), separators=(',', ':'))
 
@@ -2103,8 +2102,9 @@ for _round in range(3):
     graph = _new
 print('jednosměrných úseků pro auta', sum(1 for g_ in graph if g_.get('o')), 'kruhových objezdů', len(_ring_lines))
 # železniční přejezdy (nastroje/prejezdy.py, OSM railway=level_crossing): kus silnice v úrovni terénu si nese [metry od začátku, x, y]
+sys.path.insert(0, 'nastroje')
 if os.path.exists('assets/prejezdy.json'):
-    sys.path.insert(0, 'nastroje'); import prejezdy as _pj
+    import prejezdy as _pj
     _pj_pts = [tuple(float(v) for v in to_local(lo, la)) for la, lo in json.load(open('assets/prejezdy.json', encoding='utf-8'))]
     _rails = shapely.STRtree([l for _, g_, c_, _w, _n in roads if c_ == 'rail' for l in lines(g_)] or [Point(1e9, 1e9)])
     for g_ in graph:
@@ -2113,11 +2113,9 @@ if os.path.exists('assets/prejezdy.json'):
         if j_: g_['j'] = j_
 for g_ in graph: g_.pop('_deck', None)
 print('železničních přejezdů', sum(len(g_.get('j', [])) for g_ in graph))
-sys.path.insert(0, 'nastroje'); import kruhace as _kr
+import kruhace as _kr
 _kr.oznac(graph, _ring_lines)   # kruhový objezd: kusy okruhu ('rb') a vjezdy, které dávají přednost ('y')
 print('vjezdů na kruhový objezd', sum(len(g_.get('y', [])) for g_ in graph))
-stops = [{'name': sname(r), 'x': r.geom.x, 'y': r.geom.y} for _, r in inf.iterrows()
-         if r['class'] == 'bus_stop' and AREA.contains(r.geom) and sname(r)]
 def zline(l):
     l = l.segmentize(3.0); xs_, ys_ = np.array(l.coords).T
     return [[round(x, 1), round(y, 1), round(float(z), 1)] for x, y, z in zip(xs_, ys_, ground(xs_, ys_))]
@@ -2127,7 +2125,7 @@ for _, r in wat.iterrows():
     if g.is_empty: continue
     if g.geom_type in ('Polygon', 'MultiPolygon'):
         for p in polys(g):
-            if p.area > 15: water_out['ponds'].append(zline(p.exterior) + ([] if r['class'] != 'swimming_pool' else []))
+            if p.area > 15: water_out['ponds'].append(zline(p.exterior))
     elif (r['class'] == 'river' or (r['class'] == 'stream' and POTOKY)) and not podzemni(r):
         water_out['streams'] += [zline(l) for l in lines(g)]
 piste_out = []                                 # pro lyžaře v prohlížeči: vždy shora dolů
@@ -2141,11 +2139,9 @@ tram_out = [zline(q) for l in TRAM for q in lines(l.intersection(AREA)) if q.len
 _tt = shapely.STRtree(TRAM) if TRAM else None
 tstop_out = [[round(r.geom.x, 1), round(r.geom.y, 1), sname(r)] for _, r in inf.iterrows() if _tt is not None and r['class'] == 'stop_position'
              and r.geom.geom_type == 'Point' and sname(r) and AREA.contains(r.geom) and len(_tt.query(r.geom.buffer(4)))]
-walk_out = [zline(l) for l, w, c, n in all_lines if c in ('footway', 'path', 'pedestrian', 'cycleway') and l.intersects(AREA)
-            for l in [l.intersection(AREA)] if l.geom_type == 'LineString' and l.length > 8]
-json.dump({'buildings': binfo, 'chimneys': chimneys, 'streets': street_out, 'roads': graph, 'stops': stops, 'water': water_out, 'walks': walk_out, 'pistes': piste_out, 'trams': tram_out, 'tstops': tstop_out,
+json.dump({'buildings': binfo, 'chimneys': chimneys, 'streets': street_out, 'roads': graph, 'water': water_out, 'pistes': piste_out, 'trams': tram_out, 'tstops': tstop_out,
            'decks': [{'p': deck_line(D), 'w': D[4]} for D in DECKS if D[5] != 'foot' and AREA.intersects(D[0])],
-           'lamps': props['lamp'], 'ground_small': [[round(float(ground(x, y)), 1) for x in np.linspace(-HALF, HALF, 81)]
+           'ground_small': [[round(float(ground(x, y)), 1) for x in np.linspace(-HALF, HALF, 81)]
                                                      for y in np.linspace(HALF, -HALF, 81)]},
           open(f'{OUT}/info_src.json', 'w', encoding='utf-8'), separators=(',', ':'), ensure_ascii=False)
 print('hotovo')
