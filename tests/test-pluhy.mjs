@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 const store = new Map(); let calls = [];
 globalThis.caches = { default: { match: async (k) => store.get(k.url)?.clone(), put: async (k, v) => { store.set(k.url, v); } } };
-const PTS = { features: [
+const PTS = { features: [null, { geometry: { coordinates: [14.9, 50.41] } }, { properties: { name: 'X' } },
   { geometry: { coordinates: [14.90, 50.41] }, properties: { name: 'A1', time: '2026-11-18T06:00:00', speed: 42, control: 0, roadType: 0 } },
   { geometry: { coordinates: [16.60, 49.20] }, properties: { name: 'B2', time: '2026-11-18T06:00:00', speed: 60, control: 1, roadType: 1 } }] };
-const OLD = { features: [{ geometry: { type: 'LineString', coordinates: [[14.80, 50.40], [14.85, 50.41], [16.0, 49.0], [16.1, 49.1]] }, properties: { name: 'fromSixtyToThreeHours', control: 0, roadType: 1 } }] };
+const OLD = { features: [null, { geometry: null, properties: { name: 'toThirty' } },{ geometry: { type: 'LineString', coordinates: [[14.80, 50.40], [14.85, 50.41], [16.0, 49.0], [16.1, 49.1]] }, properties: { name: 'fromSixtyToThreeHours', control: 0, roadType: 1 } }] };
 globalThis.fetch = async (u) => {
   calls.push(String(u));
   const body = String(u).endsWith('LivePoints') ? PTS : String(u).includes('WholeOld') ? OLD : { features: [] };

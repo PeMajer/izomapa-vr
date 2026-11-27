@@ -27,12 +27,12 @@ export async function onRequest({ request }) {
   if (![la0, la1, lo0, lo1].every(Number.isFinite) || la1 - la0 > 2 || lo1 - lo0 > 3) return J({ pts: [], trasy: [] }, 400);
   const inBox = ([lon, lat]) => lat >= la0 && lat <= la1 && lon >= lo0 && lon <= lo1;
   const [P, L, O] = await Promise.all([cached('GetGEOJSONWholeLivePoints', 5), cached('GetGEOJSONWholeLive/2/0/0/0/0', 60), cached('GetGEOJSONWholeOld/2/0/0/0/0', 60)]);
-  const pts = ((P && P.features) || []).filter((f) => f.geometry && inBox(f.geometry.coordinates)).map((f) => ({
+  const pts = ((P && P.features) || []).filter((f) => f?.properties && Array.isArray(f.geometry?.coordinates) && inBox(f.geometry.coordinates)).map((f) => ({
     id: f.properties.name, lon: f.geometry.coordinates[0], lat: f.geometry.coordinates[1], t: f.properties.time,
     v: f.properties.speed, z: f.properties.control, s: f.properties.roadType }));
   const trasy = [];
   for (const f of [...((L && L.features) || []), ...((O && O.features) || [])]) {
-    const a = AGE[f.properties && f.properties.name]; if (a === undefined || !f.geometry) continue;
+    const a = AGE[f?.properties?.name]; if (a === undefined || !Array.isArray(f.geometry?.coordinates)) continue;
     const lines = f.geometry.type === 'LineString' ? [f.geometry.coordinates] : f.geometry.coordinates;
     for (const l of lines) {
       let run = [];                                     // jen části uvnitř výřezu (s jedním bodem přesahu kvůli okraji)

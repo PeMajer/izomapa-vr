@@ -257,9 +257,10 @@ přepíše pro jiný hosting.
 Ukládá se jen text hlášení, místo na mapě a otisk (hash) IP adresy kvůli limitu 3 hlášení za hodinu, ne IP samotná.
 Bez `"hlaseni": true` se tlačítko nezobrazí a web zůstane čistě statický.
 
-**Před ostrým provozem nastavte ještě `SALT`:** `npx wrangler secret put SALT` (libovolný dlouhý náhodný řetězec).
-Bez něj se k otisku IP přidává veřejně známá výchozí „sůl“ z kódu a z otisku pak jde IP adresa zpětně dopočítat,
-kdyby databáze unikla. Před spamem chrání jen limit 3 hlášení za hodinu na IP adresu (`worker.js` umí i Cloudflare
+**Nastavte ještě `SALT`:** `npx wrangler secret put SALT` (libovolný dlouhý náhodný řetězec).
+Bez něj server hlášení odmítne (chyba 503), protože z otisku bez tajné soli by šlo IP adresu zpětně dopočítat,
+kdyby databáze unikla. Pro lokální `npx wrangler dev` dejte `SALT=…` a `ADMIN_PASSWORD=…` do souboru `.dev.vars`
+v kořeni repa (je v `.gitignore`). Před spamem chrání jen limit 3 hlášení za hodinu na IP adresu (`worker.js` umí i Cloudflare
 Turnstile přes `TURNSTILE_SECRET`, ale formulář v mapě zatím token neposílá, takže ho nezapínejte).
 
 ## Známé pasti

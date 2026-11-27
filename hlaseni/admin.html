@@ -67,7 +67,7 @@ async function load() {
     for (const [st, lab] of [['vyreseno', 'Vyřešeno'], ['zamitnuto', 'Zamítnout'], ['nove', 'Vrátit']]) {
       if (st === $('status').value) continue;
       const b = document.createElement('button'); b.type = 'button'; b.textContent = lab;
-      b.onclick = async () => { await fetch('/api/admin/status', { method: 'POST', body: JSON.stringify({ target: g.target, status: st }) }); load(); };
+      b.onclick = async () => { await fetch('/api/admin/status', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ target: g.target, status: st }) }); load(); };
       act.append(b, ' ');
     }
     det.onclick = async () => {
