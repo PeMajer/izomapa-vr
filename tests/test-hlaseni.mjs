@@ -7,7 +7,7 @@ const env = { DB, ASSETS, ADMIN_PASSWORD: 'žluťoučký kůň', SALT: 'tajne' }
 const body = JSON.stringify({ target: 'pt:50.77,15.05', note: 'tady nic není' });
 const rep = (e) => worker.fetch(new Request('http://x/api/report', { method: 'POST', headers: { 'content-type': 'application/json' }, body }), e);
 let r = await rep({ ...env, SALT: '' });
-assert.equal(r.status, 503); assert.match((await r.json()).msg, /wrangler secret put SALT/); assert.equal(runs, 0, 'bez SALT nic neuloží');
+assert.equal(r.status, 503); assert.equal((await r.json()).err, 'salt'); assert.equal(runs, 0, 'bez SALT nic neuloží');
 r = await rep(env); assert.equal(r.status, 200); assert.equal(runs, 1);
 // Basic auth z UTF-8 bajtů (jako prohlížeč s charset="UTF-8")
 const auth = (pw) => 'Basic ' + Buffer.from('admin:' + pw, 'utf8').toString('base64');

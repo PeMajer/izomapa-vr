@@ -252,7 +252,8 @@ přepíše pro jiný hosting.
    `cp hlaseni/wrangler.example.jsonc wrangler.jsonc`, doplňte název a `npx wrangler d1 create izomapa-hlaseni`
    (vypíše `database_id`, to patří do `wrangler.jsonc`).
 3. `npx wrangler d1 migrations apply izomapa-hlaseni --remote`
-4. `npx wrangler secret put ADMIN_PASSWORD` (heslo do administrace) a `npx wrangler deploy`.
+4. `npx wrangler secret put ADMIN_PASSWORD` (heslo do administrace), `npx wrangler secret put SALT` (dlouhý náhodný
+   řetězec, bez něj server hlášení nepřijme) a `npx wrangler deploy`.
 
 Ukládá se jen text hlášení, místo na mapě a otisk (hash) IP adresy kvůli limitu 3 hlášení za hodinu, ne IP samotná.
 Bez `"hlaseni": true` se tlačítko nezobrazí a web zůstane čistě statický.

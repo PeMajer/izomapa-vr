@@ -24,7 +24,7 @@ async function isAdmin(req, env) {
 
 async function report(req, env) {
   // bez tajné soli by šlo z uniklé databáze dopočítat IP adresy, proto raději nic neukládat
-  if (!env.SALT) return json({ ok: false, err: 'salt', msg: 'Hlášení teď nejde přijmout: správce musí nastavit SALT (npx wrangler secret put SALT).' }, 503);
+  if (!env.SALT) return json({ ok: false, err: 'salt', msg: 'Hlášení teď nejde přijmout, server mapy není dokončený. Zkuste to prosím později.' }, 503);   // správce: npx wrangler secret put SALT
   let d; try { d = await req.json(); } catch { return json({ ok: false, err: 'bad json' }, 400); }
   const target = String(d.target || '').slice(0, 80), note = String(d.note || '').trim().slice(0, 500), kind = 'text';
   if (!/^(b:[0-9a-f-]{36}|c-?\d+_-?\d+:\d+|pt:-?[\d.]+,-?[\d.]+)$/.test(target)) return json({ ok: false, err: 'bad input', msg: 'Hlášení nejde přiřadit k místu na mapě.' }, 400);
