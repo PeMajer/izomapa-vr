@@ -252,14 +252,16 @@ přepíše pro jiný hosting.
    `cp hlaseni/wrangler.example.jsonc wrangler.jsonc`, doplňte název a `npx wrangler d1 create izomapa-hlaseni`
    (vypíše `database_id`, to patří do `wrangler.jsonc`).
 3. `npx wrangler d1 migrations apply izomapa-hlaseni --remote`
-4. `npx wrangler secret put ADMIN_PASSWORD` (heslo do administrace) a `npx wrangler deploy`.
+4. `npx wrangler secret put ADMIN_PASSWORD` (heslo do administrace), `npx wrangler secret put SALT` (dlouhý náhodný
+   řetězec, bez něj server hlášení nepřijme) a `npx wrangler deploy`.
 
 Ukládá se jen text hlášení, místo na mapě a otisk (hash) IP adresy kvůli limitu 3 hlášení za hodinu, ne IP samotná.
 Bez `"hlaseni": true` se tlačítko nezobrazí a web zůstane čistě statický.
 
-**Před ostrým provozem nastavte ještě `SALT`:** `npx wrangler secret put SALT` (libovolný dlouhý náhodný řetězec).
-Bez něj se k otisku IP přidává veřejně známá výchozí „sůl“ z kódu a z otisku pak jde IP adresa zpětně dopočítat,
-kdyby databáze unikla. Před spamem chrání jen limit 3 hlášení za hodinu na IP adresu (`worker.js` umí i Cloudflare
+**Nastavte ještě `SALT`:** `npx wrangler secret put SALT` (libovolný dlouhý náhodný řetězec).
+Bez něj server hlášení odmítne (chyba 503), protože z otisku bez tajné soli by šlo IP adresu zpětně dopočítat,
+kdyby databáze unikla. Pro lokální `npx wrangler dev` dejte `SALT=…` a `ADMIN_PASSWORD=…` do souboru `.dev.vars`
+v kořeni repa (je v `.gitignore`). Před spamem chrání jen limit 3 hlášení za hodinu na IP adresu (`worker.js` umí i Cloudflare
 Turnstile přes `TURNSTILE_SECRET`, ale formulář v mapě zatím token neposílá, takže ho nezapínejte).
 
 ## Známé pasti

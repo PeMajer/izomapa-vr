@@ -11,19 +11,20 @@ async function sha(s) {
   return [...new Uint8Array(b)].slice(0, 12).map((x) => x.toString(16).padStart(2, '0')).join('');
 }
 
-function isAdmin(req, env) {
+async function isAdmin(req, env) {
   if (!env.ADMIN_PASSWORD) return false;
   const h = req.headers.get('authorization') || '';
   if (!h.startsWith('Basic ')) return false;
-  let dec = ''; try { dec = atob(h.slice(6)); } catch { return false; }
+  // atob dává bajty, heslo s diakritikou je v UTF-8
+  let dec = ''; try { dec = new TextDecoder().decode(Uint8Array.from(atob(h.slice(6)), (c) => c.charCodeAt(0))); } catch { return false; }
   const pass = dec.slice(dec.indexOf(':') + 1);
-  // porovnání v konstantním čase
-  if (pass.length !== env.ADMIN_PASSWORD.length) return false;
-  let d = 0; for (let i = 0; i < pass.length; i++) d |= pass.charCodeAt(i) ^ env.ADMIN_PASSWORD.charCodeAt(i);
-  return d === 0;
+  // porovnávají se otisky, takže čas nezávisí na délce ani obsahu hesla
+  return (await sha(pass)) === (await sha(env.ADMIN_PASSWORD));
 }
 
 async function report(req, env) {
+  // bez tajné soli by šlo z uniklé databáze dopočítat IP adresy, proto raději nic neukládat
+  if (!env.SALT) return json({ ok: false, err: 'salt', msg: 'Hlášení teď nejde přijmout, server mapy není dokončený. Zkuste to prosím později.' }, 503);   // správce: npx wrangler secret put SALT
   let d; try { d = await req.json(); } catch { return json({ ok: false, err: 'bad json' }, 400); }
   const target = String(d.target || '').slice(0, 80), note = String(d.note || '').trim().slice(0, 500), kind = 'text';
   if (!/^(b:[0-9a-f-]{36}|c-?\d+_-?\d+:\d+|pt:-?[\d.]+,-?[\d.]+)$/.test(target)) return json({ ok: false, err: 'bad input', msg: 'Hlášení nejde přiřadit k místu na mapě.' }, 400);
@@ -34,8 +35,8 @@ async function report(req, env) {
     if (!r.success) return json({ ok: false, err: 'captcha' }, 403);
   }
   const day = new Date().toISOString().slice(0, 10), ip = req.headers.get('cf-connecting-ip') || 'local';
-  const who = await sha(ip + '|' + day + '|' + (env.SALT || 'izo'));
-  const dev = await sha(ip + '|dev|' + (env.SALT || 'izo'));
+  const who = await sha(ip + '|' + day + '|' + env.SALT);
+  const dev = await sha(ip + '|dev|' + env.SALT);
   // limit: 3 hlášení za hodinu z jednoho zařízení (IP)
   const recent = await env.DB.prepare("SELECT COUNT(*) n FROM reports WHERE dev = ? AND created > datetime('now', '-1 hour')").bind(dev).first();
   if (recent && recent.n >= 3) return json({ ok: false, err: 'limit', msg: 'Z tohoto zařízení přišla za poslední hodinu už 3 hlášení. Zkuste to prosím později.' }, 429);
@@ -77,7 +78,9 @@ export default {
     if (p === '/api/pluhy') return pluhy({ request: req });
     if (p === '/api/report' && req.method === 'POST') return report(req, env);
     if (p.startsWith('/api/admin/') || p === '/admin' || p === '/admin.html') {
-      if (!isAdmin(req, env)) return new Response('Přihlášení do administrace', { status: 401, headers: { 'www-authenticate': 'Basic realm="izomapa admin", charset="UTF-8"' } });
+      if (!(await isAdmin(req, env))) return new Response('Přihlášení do administrace', { status: 401, headers: { 'www-authenticate': 'Basic realm="izomapa admin", charset="UTF-8"' } });
+      // formulář (text/plain) s uloženým heslem neprojde: ochrana proti CSRF
+      if (req.method === 'POST' && !(req.headers.get('content-type') || '').toLowerCase().startsWith('application/json')) return json({ ok: false, err: 'content-type' }, 415);
       if (p === '/api/admin/list') return adminList(req, env);
       if (p === '/api/admin/detail') return adminDetail(req, env);
       if (p === '/api/admin/status' && req.method === 'POST') return adminSet(req, env);

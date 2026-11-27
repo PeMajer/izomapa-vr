@@ -147,7 +147,7 @@ Ukazuj uživateli výřezy před a po.
   zkopíruje `hlaseni/admin.html` do `site/`. Potřebuje server z `hlaseni/` (Cloudflare Worker + D1, návod v README).
   Nabídni to, až bude mapa veřejně; nasazení a heslo dělá uživatel sám. Jiný hosting = přepsat `hlaseni/worker.js`.
   Při nasazení uživateli řekni, ať nastaví i tajný `SALT` (`npx wrangler secret put SALT`, dlouhý náhodný řetězec):
-  bez něj se otisk IP počítá s veřejnou výchozí solí a z uniklé databáze jde IP dopočítat. `TURNSTILE_SECRET` nezapínej,
+  bez něj server hlášení odmítá (503), protože by z uniklé databáze šlo dopočítat IP. Kdo worker nasadil dřív bez `SALT`, musí ho doplnit. `TURNSTILE_SECRET` nezapínej,
   formulář v mapě neposílá token a všechna hlášení by pak selhala.
 
 ## Agenti a postupy
