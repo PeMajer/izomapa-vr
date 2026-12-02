@@ -81,6 +81,10 @@ def postav_stranku(M, html_out='site/index.html', og_cesta='og.jpg', je_obec=Fal
     fill = {
         'TITULEK': E(M['titulek']), 'POPIS': E(M['popis']), 'MESTO': E(M['nazev']), 'H1_A': E(M['h1'][0]), 'H1_B': E(M['h1'][1]),
         'PODTITUL': E(M['podtitul']),
+        # vlastní font názvů obcí a částí (mesto.json "font_nazvu": název z Google Fonts, "font_nazvu_velikost": násobek)
+        'FONT_NAZVU_GF': ('&family=' + M['font_nazvu'].replace(' ', '+')) if M.get('font_nazvu') else '',
+        'FONT_NAZVU': (f'"{M["font_nazvu"]}", ' if M.get('font_nazvu') else '') + 'var(--display)',
+        'FONT_NAZVU_VELIKOST': str(float(M.get('font_nazvu_velikost', 1))),
         'HLASENI': 'true' if M.get('hlaseni') else 'false',
         'STATISTIKA': 'true' if M.get('statistika') else 'false',
         'VITR': 'true' if M.get('vitr') else 'false',

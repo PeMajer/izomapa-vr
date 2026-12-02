@@ -1022,7 +1022,7 @@ function pamModely(W, R, X) {
   inst(carG, PAM.length ? scene.cars.filter((c) => !pamAuto(c)) : scene.cars, ([x, y, z, a]) => [x, y, z, a], (it) => CAR[it[4]]);
   CUSTOM.buildProps?.(P, { make, inst, F, id, pushBox, pushQuad, pushTri });
 
-  // stáda zvířat na pastvinách (krávy, koně, srnky) podle sezóny a denní doby
+  // stáda zvířat na pastvinách (krávy, koně, srnky, ovce) podle sezóny a denní doby
   if (scene.herds && scene.herds.length) {
     const groundH = (x, y) => {
       const c = (x + HALF) / scene.step, r = (HALF - y) / scene.step;
@@ -1083,6 +1083,21 @@ function pamModely(W, R, X) {
     });
     const DEERC = [[0.74, 0.44, 0.22], [0.65, 0.36, 0.18], [0.80, 0.48, 0.24]];
 
+    // ovce: kulaté vlněné tělo (barva podle stáda), tmavá hlava a nohy
+    const sheepG = make((B) => {
+      pushBox(B, F, -0.60, 0.55, -0.36, 0.36, 0.38, 0.88, [1, 1, 1], [0, 0, 0, 0]);
+      pushBox(B, F, -0.50, 0.45, -0.28, 0.28, 0.88, 0.96, [1, 1, 1], [0, 0, 0, 0]);
+      pushBox(B, F, 0.50, 0.88, -0.15, 0.15, 0.62, 0.92, [0.16, 0.14, 0.13], [0, 1, 0, 0]);
+      pushBox(B, F, 0.55, 0.70, -0.24, 0.24, 0.80, 0.86, [0.16, 0.14, 0.13], [0, 1, 0, 0]);
+      for (const s of [-0.40, 0.35]) for (const t of [-0.20, 0.20]) pushBox(B, F, s - 0.07, s + 0.07, t - 0.06, t + 0.06, 0, 0.42, [0.18, 0.16, 0.14], [0, 1, 0, 0]);
+    });
+    const lambG = make((B) => {
+      pushBox(B, F, -0.36, 0.32, -0.22, 0.22, 0.28, 0.60, [1, 1, 1], [0, 0, 0, 0]);
+      pushBox(B, F, 0.28, 0.52, -0.10, 0.10, 0.45, 0.66, [0.20, 0.18, 0.16], [0, 1, 0, 0]);
+      for (const s of [-0.24, 0.20]) for (const t of [-0.13, 0.13]) pushBox(B, F, s - 0.05, s + 0.05, t - 0.05, t + 0.05, 0, 0.30, [0.20, 0.18, 0.16], [0, 1, 0, 0]);
+    });
+    const SHEEPC = [[0.94, 0.93, 0.88], [0.90, 0.88, 0.80], [0.96, 0.95, 0.91], [0.86, 0.83, 0.74], [0.92, 0.90, 0.84], [0.30, 0.27, 0.25]];
+
     const isNight = LIGHTS;
     const isWinter = (SEASON === 'winter');
     const isAutumn = (SEASON === 'autumn');
@@ -1097,6 +1112,7 @@ function pamModely(W, R, X) {
     const cows = [], calves = [];
     const horses = [], foals = [];
     const deers = [], fawns = [];
+    const sheeps = [], lambs = [];
 
     for (let hi = 0; hi < scene.herds.length; hi++) {
       const H = scene.herds[hi];
@@ -1113,8 +1129,8 @@ function pamModely(W, R, X) {
         rEff = baseR * 0.82;
       }
 
-      const adultList = H.typ === 'horse' ? horses : H.typ === 'deer' ? deers : cows;
-      const youngList = H.typ === 'horse' ? foals : H.typ === 'deer' ? fawns : calves;
+      const adultList = H.typ === 'horse' ? horses : H.typ === 'deer' ? deers : H.typ === 'sheep' ? sheeps : cows;
+      const youngList = H.typ === 'horse' ? foals : H.typ === 'deer' ? fawns : H.typ === 'sheep' ? lambs : calves;
 
       for (let i = 0; i < count; i++) {
         let dist, ang;
@@ -1158,6 +1174,8 @@ function pamModely(W, R, X) {
     if (foals.length) inst(foalG, foals, ([x, y, z, a]) => [x, y, z, a], (it) => HORSEC[it[4] % HORSEC.length]);
     if (deers.length) inst(deerG, deers, ([x, y, z, a]) => [x, y, z, a], (it) => DEERC[it[4] % DEERC.length]);
     if (fawns.length) inst(fawnG, fawns, ([x, y, z, a]) => [x, y, z, a], (it) => DEERC[it[4] % DEERC.length]);
+    if (sheeps.length) inst(sheepG, sheeps, ([x, y, z, a]) => [x, y, z, a], (it) => SHEEPC[it[4] % SHEEPC.length]);
+    if (lambs.length) inst(lambG, lambs, ([x, y, z, a]) => [x, y, z, a], (it) => SHEEPC[it[4] % (SHEEPC.length - 1)]);
   }
 
   // ploty, živé ploty, zdi, vedení

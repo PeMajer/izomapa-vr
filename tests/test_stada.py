@@ -7,12 +7,13 @@ class TestStada(unittest.TestCase):
             {"typ": "kravy", "lat": 50.8945, "lon": 15.0435, "pocet": 12, "radius": 35},
             {"typ": "kone", "lat": 50.8915, "lon": 15.0335, "pocet": 6, "radius": 30},
             {"typ": "srnky", "lat": 50.8985, "lon": 15.0410, "pocet": 5, "radius": 25},
+            {"typ": "ovce", "lat": 50.8990, "lon": 15.0420, "pocet": 20, "radius": 35},
         ]
 
         parsed = []
         for h in stada_input:
             typ_raw = str(h.get('typ', h.get('type', 'cow'))).lower()
-            typ = 'horse' if any(k in typ_raw for k in ('kun', 'kone', 'horse')) else 'deer' if any(k in typ_raw for k in ('srn', 'deer')) else 'cow'
+            typ = 'horse' if any(k in typ_raw for k in ('kun', 'kone', 'horse')) else 'deer' if any(k in typ_raw for k in ('srn', 'deer')) else 'sheep' if any(k in typ_raw for k in ('ovc', 'ovec', 'sheep')) else 'cow'
             parsed.append({
                 'typ': typ,
                 'n': int(h.get('pocet', h.get('count', 8))),
@@ -20,7 +21,7 @@ class TestStada(unittest.TestCase):
                 'mladata': bool(h.get('mladata', True))
             })
 
-        self.assertEqual(len(parsed), 3)
+        self.assertEqual(len(parsed), 4)
         self.assertEqual(parsed[0]['typ'], 'cow')
         self.assertEqual(parsed[0]['n'], 12)
         self.assertEqual(parsed[0]['r'], 35.0)
@@ -30,6 +31,9 @@ class TestStada(unittest.TestCase):
 
         self.assertEqual(parsed[2]['typ'], 'deer')
         self.assertEqual(parsed[2]['n'], 5)
+
+        self.assertEqual(parsed[3]['typ'], 'sheep')
+        self.assertEqual(parsed[3]['n'], 20)
 
     def test_empty_stada_backwards_compatibility(self):
         empty_cfg = {}

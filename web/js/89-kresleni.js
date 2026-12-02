@@ -339,7 +339,7 @@
           const x = ox + d.xy[0] * sx, y = oy + d.xy[1] * sx;
           if (x < -200 || y < -60 || x > cw + 200 || y > ch + 60) continue;
           const big = d.k === 'obec' ? 1.15 : d.k === 'cast' ? 0.72 : d.a > 3 ? 1 : 0.82;   // obec větší, místní část menší
-          const n = nazev(d.name.toUpperCase(), `${d.k === 'obec' ? 700 : 500} ${Math.round(15 * big)}px ${DISPLAY_FONT}`, dpr), tw = n.tw, th = 11 * big;
+          const n = nazev(d.name.toUpperCase(), `${NAZVY_VLASTNI ? 400 : d.k === 'obec' ? 700 : 500} ${Math.round(15 * big * NAZVY_VEL)}px ${NAZVY_FONT}`, dpr), tw = n.tw, th = 11 * big * NAZVY_VEL;
           if (boxes.some(([bx, by, bw]) => Math.abs(bx - x) < bw + tw && Math.abs(by - y) < th * 2)) continue;
           boxes.push([x, y, tw]);
           const X = Math.round(x * dpr), Y = Math.round(y * dpr);

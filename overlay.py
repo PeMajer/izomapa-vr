@@ -451,7 +451,8 @@ for st, n, g in zip(_dv.subtype, _dv.names, _dv.geometry):
     districts.append({'name': nm, 'xy': list(px(rp.x, rp.y, gz(rp.x, rp.y))[:2]), 'a': round(gg.area / 1e6, 2)})
 # bez čtvrtí v Overture (menší města): obce a jejich části z adres ČÚZK (postal_city = část obce, poslední úroveň = obec),
 # popisek doprostřed největší souvislé zástavby části (domy do 80 m od sebe). Kromě města a obcí z obce/*.json
-# i každá obec, jejíž území (Overture localadmin) leží z víc než poloviny v mapě. k: obec (větší písmo) / cast (menší)
+# i každá obec, jejíž území (Overture localadmin) leží z víc než poloviny v mapě; s "nazvy_okoli": true v mesto.json
+# všechny obce a části, které mají v mapě aspoň 15 adres (venkovská mapa). k: obec (větší písmo) / cast (menší)
 if not districts and os.path.exists('data_all/address.parquet'):
     _obce = {MESTO['nazev']} | {o['nazev'] for o in OBCE if o.get('nazev')}
     _mapa = shapely.unary_union([shapely.box((2 * i - 1) * HALF, (2 * j - 1) * HALF, (2 * i + 1) * HALF, (2 * j + 1) * HALF) for i, j in CHUNKS])
@@ -463,7 +464,7 @@ if not districts and os.path.exists('data_all/address.parquet'):
     _casti = {}
     for r in pq.read_table('data_all/address.parquet', columns=['postal_city', 'address_levels', 'geometry']).to_pylist():
         lv = r['address_levels'] or []
-        if not r['postal_city'] or not lv or lv[-1]['value'] not in _obce or r['postal_city'] in _SKIP: continue
+        if not r['postal_city'] or not lv or (lv[-1]['value'] not in _obce and not MESTO.get('nazvy_okoli')) or r['postal_city'] in _SKIP: continue
         _casti.setdefault((r['postal_city'], lv[-1]['value']), []).append(to_local(*shapely.from_wkb(r['geometry']).coords[0]))
     for (nm, obec), xy in _casti.items():
         if len(xy) < 15: continue                       # samoty a osady s pár domy bez popisku

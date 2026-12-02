@@ -104,7 +104,13 @@ def _soubor(geo, X0, Y1, W, H, tx, ty, wms=WMS, slozka='build/orto_stromy'):
     return None
 
 
-WMS_ARCHIV = 'https://geoportal.cuzk.cz/WMS_ORTOFOTO_ARCHIV/WMService.aspx?SERVICE=WMS&VERSION=1.3.0&STYLES=&CRS=EPSG:4326&REQUEST=GetMap'
+WMS_ARCHIV = 'https://geoportal.cuzk.gov.cz/WMS_ORTOFOTO_ARCHIV/WMService.aspx?SERVICE=WMS&VERSION=1.3.0&STYLES=&CRS=EPSG:4326&REQUEST=GetMap'
+
+
+def wms_bez_listi(snimky, rok):
+    """WMS se snímkem roku rok: poslední (aktuální) snímkování v archivu ČÚZK ještě není, je v aktuální službě ORTOFOTO"""
+    if snimky and snimky[-1][0] == rok: return WMS
+    return f'{WMS_ARCHIV}&LAYERS={rok}'
 
 
 def rok_bez_listi(snimky):
@@ -274,7 +280,7 @@ def main():
     snimky = snimkovani(*geo.to_lonlat((X0 + X1) / 2, (Y0 + Y1) / 2), UA)
     rok = rok_bez_listi(snimky)
     print('ortofoto snímáno', '%d/%d' % snimky[-1][::-1] if snimky else '(datum ČÚZK nevrátil)', flush=True)
-    wms_bl = f'{WMS_ARCHIV}&LAYERS={rok}' if rok else None
+    wms_bl = wms_bez_listi(snimky, rok) if rok else None
     print('ortofoto bez listí', rok or 'není, jehličnany jen odhadem z barvy', flush=True)
     if rok:
         for tx, ty in tiles: _soubor(geo, X0, Y1, W, H, tx, ty, wms_bl, f'build/orto_bezlisti/{rok}')

@@ -29,9 +29,11 @@ def main():
     sys.path.insert(0, '.')
     import geo
     from PIL import Image
-    from nastroje.stromy_orto import WMS_ARCHIV, rok_bez_listi
+    from nastroje.stromy_orto import rok_bez_listi, wms_bez_listi
     X0, Y0, X1, Y1 = geo.extent(geo.MARGIN + 20)                  # stejný rozsah jako nastroje/les.py
-    rok = rok_bez_listi(*geo.to_lonlat((X0 + X1) / 2, (Y0 + Y1) / 2))
+    from nastroje.orto import snimkovani
+    snimky = snimkovani(*geo.to_lonlat((X0 + X1) / 2, (Y0 + Y1) / 2))
+    rok = rok_bez_listi(snimky); wms_bl = wms_bez_listi(snimky, rok) if rok else None
     if not rok: return print('ortofoto bez listí pro toto místo není, les zůstane s pevným podílem jehličnanů')
     W, H = int((X1 - X0) / M), int((Y1 - Y0) / M)
     img = np.zeros((H, W, 3), np.uint8); slozka = f'build/orto_bezlisti_les/{rok}'; os.makedirs(slozka, exist_ok=True)
@@ -40,7 +42,7 @@ def main():
             w, h = min(T, W - tx), min(T, H - ty); f = f'{slozka}/{tx}_{ty}_{w}x{h}.jpg'
             if not os.path.exists(f):
                 lo0, la1 = geo.to_lonlat(X0 + tx * M, Y1 - ty * M); lo1, la0 = geo.to_lonlat(X0 + (tx + w) * M, Y1 - (ty + h) * M)
-                url = f'{WMS_ARCHIV}&LAYERS={rok}&BBOX={la0},{lo0},{la1},{lo1}&WIDTH={w}&HEIGHT={h}&FORMAT=image/jpeg'
+                url = f'{wms_bl}&BBOX={la0},{lo0},{la1},{lo1}&WIDTH={w}&HEIGHT={h}&FORMAT=image/jpeg'
                 if subprocess.run(['curl', '-s', '-f', '-m', '180', '-A', UA, '-o', f + '.part', url]).returncode:
                     print('CHYBA: snímek se nestáhl', f, file=sys.stderr); continue
                 os.replace(f + '.part', f)

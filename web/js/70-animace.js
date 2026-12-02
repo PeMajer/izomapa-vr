@@ -4,6 +4,11 @@
   const rnd = (i) => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
   const DISTRICTS = (OV.districts || []).slice().sort((p, q) => (q.k === 'obec') - (p.k === 'obec') || q.a - p.a);   // obce před místními částmi
   const DISPLAY_FONT = getComputedStyle(document.documentElement).getPropertyValue('--display').trim() || 'monospace';
+  const _css = getComputedStyle(document.documentElement);
+  const NAZVY_VLASTNI = /^\s*"/.test(_css.getPropertyValue('--nazvy'));   // mesto.json "font_nazvu"
+  const NAZVY_FONT = NAZVY_VLASTNI ? _css.getPropertyValue('--nazvy').trim().replace('var(--display)', DISPLAY_FONT) : DISPLAY_FONT;
+  const NAZVY_VEL = parseFloat(_css.getPropertyValue('--nazvy-velikost')) || 1;
+  if (NAZVY_VLASTNI) document.fonts?.load(`16px ${NAZVY_FONT}`).then(() => { try { NAZVY.clear(); } catch (e) {} });   // názvy nakreslené před načtením fontu znovu
   const sid = (str) => { let h = 7; for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) | 0; return Math.abs(h) % 1000003; };
   const occluded = (ix, iy, d) => {
     for (const b of grid.get(Math.floor(ix / CELL) + ',' + Math.floor(iy / CELL)) || [])

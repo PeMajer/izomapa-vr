@@ -428,11 +428,28 @@ for _, r in inf.iterrows():
 for q in UP['paved']: fill(Polygon([to_local(lo, la) for la, lo in q]), C['paved'], block=True)
 
 wat = load('water')
+# zatrubněný kus potoka mezi dvěma body (upresneni.json "potoky_pod_zemi": [{"od": [lat, lon], "do": [lat, lon]}]):
+# vodní tok nejblíž bodu "od" (do 20 m) se rozdělí, prostřední kus se kreslí jako podzemní
+wat['_pod'] = False
+for _q in [q for q in UP.get('potoky_pod_zemi', []) if 'od' in q]:
+    _a = Point(*to_local(*_q['od'][::-1])); _b = Point(*to_local(*_q['do'][::-1]))
+    _d = [g.distance(_a) if c_ in ('stream', 'river') and g.geom_type == 'LineString' else 1e9 for g, c_ in zip(wat.geom, wat['class'])]
+    _i = int(np.argmin(_d)) if _d else -1
+    if _i < 0 or _d[_i] > 20: print('potoky_pod_zemi: tok u bodu nenalezen', _q, file=sys.stderr); continue
+    _r = wat.loc[_i]; _g = _r.geom
+    _t0, _t1 = sorted((_g.project(_a), _g.project(_b)))
+    _nove = []
+    for _s0, _s1, _pz in ((0, _t0, False), (_t0, _t1, True), (_t1, _g.length, False)):
+        if _s1 - _s0 < 0.5: continue
+        _x = _r.copy(); _x['geom'] = shapely.ops.substring(_g, _s0, _s1); _x['_pod'] = _pz; _nove.append(_x)
+    wat = pd.concat([wat.drop(index=_i), pd.DataFrame(_nove)]).reset_index(drop=True)
 POTOKY = bool(geo.MESTO.get('potoky'))           # potoky (waterway=stream) jen na přání: v datech často vedou pod zemí (zatrubněné)
+_POD_ZEMI = [Point(*to_local(float(q['lon']), float(q['lat']))) for q in UP.get('potoky_pod_zemi', []) if 'lat' in q]
 def podzemni(r):                                 # zatrubněný / podzemní úsek vodního toku (OSM tunnel=culvert|yes, layer < 0)
     st = dict(r['source_tags']) if r.get('source_tags') is not None else {}
     try: lay = float(st.get('layer', 0))
     except ValueError: lay = 0
+    if r.get('_pod') or any(r.geom.distance(_p) < 8 for _p in _POD_ZEMI): return True      # upresneni.json "potoky_pod_zemi": [{"lat", "lon"}]
     return st.get('tunnel') in ('yes', 'culvert', 'flooded') or lay < 0
 def carkovane(g, c, w, on=3.0, off=3.0):          # přerušovaná čára (zatrubněný potok): úseky po délce celé čáry, na švech navazují
     for l in lines(g):
@@ -463,6 +480,23 @@ seg = load('segment')
 # dálnice ve výstavbě se nekreslí (staveniště je vidět ve využití území)
 _uc = lambda r: r['class'] == 'motorway' and any('is_under_construction' in list(f.get('values')) for f in (r.road_flags if r.road_flags is not None else []))
 seg = radky(seg, [not _uc(r) for _, r in seg.iterrows()]).reset_index(drop=True)
+# ruční typ cesty (upresneni.json "cesty"): {"lat", "lon", "typ"} = celý úsek nejblíž bodu (do 15 m),
+# {"od": [lat, lon], "do": [lat, lon], "typ"} = jen kus úseku mezi body; typ jako v datech (track, service, residential…)
+for _c in UP.get('cesty', []):
+    _a = Point(*to_local(*(_c['od'][::-1] if 'od' in _c else (_c['lon'], _c['lat']))))
+    _d = [g.distance(_a) if st == 'road' else 1e9 for g, st in zip(seg.geom, seg.subtype)]
+    _i = int(np.argmin(_d)) if _d else -1
+    if _i < 0 or _d[_i] > 15: print('cesty: úsek u bodu nenalezen', _c, file=sys.stderr); continue
+    _r = seg.loc[_i]; _g = _r.geom
+    if 'do' not in _c: seg.at[_i, 'class'] = _c['typ']; continue
+    _b = Point(*to_local(*_c['do'][::-1]))
+    _t0, _t1 = sorted((_g.project(_a), _g.project(_b)))
+    _kusy = [(0, _t0, _r['class']), (_t0, _t1, _c['typ']), (_t1, _g.length, _r['class'])]
+    _nove = []
+    for _s0, _s1, _k in _kusy:
+        if _s1 - _s0 < 0.5: continue
+        _q = _r.copy(); _q['geom'] = shapely.ops.substring(_g, _s0, _s1); _q['class'] = _k; _nove.append(_q)
+    seg = pd.concat([seg.drop(index=_i), pd.DataFrame(_nove)]).reset_index(drop=True)
 TUNNEL_MIN = 60.0     # kratší „tunel“ je podjezd pod silnicí nebo tratí: kreslí se jako cesta, nad ní vede most
 def seg_flags(r):
     """příznaky úseku: silnice je mají v road_flags, tratě v rail_flags"""
@@ -507,6 +541,19 @@ def bridge_parts(r):
         out.append((max(a, t0), t1, True)); a = max(a, t1)
     if a < 1: out.append((a, 1.0, False))
     return out
+# "zkratit_mosty": [{"lat", "lon", "delka"}] v upresneni.json: most v datech delší než skutečnost (zasahuje do křižovatky)
+# se zkrátí na delka metrů kolem bodu (nad vodou), zbytek je obyčejná silnice; delka 0 = most úplně zrušit
+_ZKR = [(Point(*to_local(float(z['lon']), float(z['lat']))), float(z.get('delka', 12))) for z in UP.get('zkratit_mosty', [])]
+def _zkratit_most(g):
+    for p_, L_ in _ZKR:
+        if g.distance(p_) > 25: continue
+        d_ = g.project(p_); a_, b2_ = max(0.0, d_ - L_ / 2), min(g.length, d_ + L_ / 2)
+        out_ = []
+        if a_ > 0.05: out_.append((shapely.ops.substring(g, 0, a_), False))
+        if L_ > 0 and b2_ - a_ > 0.05: out_.append((shapely.ops.substring(g, a_, b2_), True))
+        if b2_ < g.length - 0.05: out_.append((shapely.ops.substring(g, b2_, g.length), False))
+        return out_
+    return None
 _rows, bridge_segs, _bridge_raw = [], [], []          # _bridge_raw: kusy mostů před spojením (jednosměrky pro mostovky)
 for _, r in seg.iterrows():
     bp = bridge_parts(r)
@@ -514,7 +561,13 @@ for _, r in seg.iterrows():
     for a, b_, isb in bp:
         if b_ - a < 1e-6: continue
         g = shapely.ops.substring(r.geom, a, b_, normalized=True)
-        if isb and g.length >= BRIDGE_MIN: bridge_segs.append((g, r)); _bridge_raw.append((g, r)); continue
+        if isb and g.length >= BRIDGE_MIN:
+            kus = _zkratit_most(g)                       # ruční zkrácení mostu (upresneni.json "zkratit_mosty")
+            if kus is None: bridge_segs.append((g, r)); _bridge_raw.append((g, r)); continue
+            for g2, isb2 in kus:
+                if isb2: bridge_segs.append((g2, r)); _bridge_raw.append((g2, r))
+                else: q = r.copy(); q['geom'] = g2; _rows.append(q)
+            continue
         q = r.copy(); q['geom'] = g; _rows.append(q)
 seg = pd.DataFrame(_rows).reset_index(drop=True)
 RW = {'motorway': 18, 'trunk': 12, 'primary': 10, 'secondary': 9, 'tertiary': 8, 'residential': 6, 'unclassified': 6,
@@ -665,6 +718,14 @@ roads = [(a_, q, c_, w_, n_) for j, (a_, l_, c_, w_, n_) in enumerate(roads) for
 roads.sort(key=lambda t: t[0])
 # chodníky podél ulic tam, kde v datech není souběžný chodník a nestojí budova
 SIDEWALK = {'trunk', 'primary', 'secondary', 'tertiary', 'residential', 'unclassified'}
+# vesnice bez chodníků: upresneni.json "chodniky_jen": [{"lat", "lon", "radius"} nebo {"body": [[lat, lon], …], "radius"}]
+# = domyšlené chodníky jen v kruhu kolem bodu nebo v pásu kolem lomené čáry (výchozí poloměr 40 m, u čáry 10 m)
+_CHJEN = []
+for q in UP.get('chodniky_jen', []):
+    if 'body' in q:
+        _bb = [to_local(float(lo), float(la)) for la, lo in q['body']]
+        _CHJEN.append((LineString(_bb) if len(_bb) > 1 else Point(_bb[0]), float(q.get('radius', 10))))
+    else: _CHJEN.append((Point(*to_local(float(q['lon']), float(q['lat']))), float(q.get('radius', 40))))
 foot_tree = shapely.STRtree([l for _, g, c, w, _n in roads if c in ('footway', 'pedestrian', 'path', 'cycleway', 'steps') for l in lines(g)])
 bld_early = shapely.STRtree([p for g in load('building').geom for p in polys(g)])
 for _, g, c, w, _n in roads:
@@ -679,7 +740,7 @@ for _, g, c, w, _n in roads:
                     piece = shapely.ops.substring(ol, d, min(d + 6, ol.length))
                     mid = piece.interpolate(0.5, normalized=True)
                     fi = foot_tree.query(mid.buffer(3.0)); bi = bld_early.query(mid.buffer(0.9))
-                    if len(fi) == 0 and len(bi) == 0 and piece.length > 0.5:
+                    if len(fi) == 0 and len(bi) == 0 and piece.length > 0.5 and (not _CHJEN or any(mid.distance(p_) < r_ for p_, r_ in _CHJEN)):
                         line(piece, C['footway'], 1.7, block=True)
                     d += 6
 for _, g, c, w, _n in roads:
@@ -1426,6 +1487,7 @@ for _, r in bld.iterrows():
         rc = hexcol(r.roof_color, rp[int(h01(key + 'r') * 1000) % len(rp)])
         if 'rc' in so and not lm: rc = tuple(so['rc'])
         if 'wc' in so and not lm: wc = tuple(so['wc'])
+        if 'win' in so and not lm: style = so['win']     # styl stěn z upresneni.json (5 = bez oken: jáma, pomník)
         if dsp:
             if 'wc' in dsp: wc = tuple(dsp['wc'])
             if 'rc' in dsp: rc = tuple(dsp['rc'])
@@ -1627,6 +1689,11 @@ for _, r in inf.iterrows():
     elif k in ('bus_stop', 'platform'):
         nd2 = nearest_dir(g, drive_tree, drive_lines, 20)
         _zast.append((g.x, g.y, dict(r.source_tags if r.get('source_tags') is not None else {}).get('shelter'), [g.x, g.y, z, nd2[0] if nd2 else ang]))
+for _zs in UP.get('zastavky', []):                    # ruční zastávky s přístřeškem (upresneni.json "zastavky": [{"lat", "lon"}])
+    _g = Point(*to_local(float(_zs['lon']), float(_zs['lat'])))
+    if not AREA.contains(_g): continue
+    _nd = nearest_dir(_g, drive_tree, drive_lines, 20)
+    _zast.append((_g.x, _g.y, 'yes', [_g.x, _g.y, float(ground(_g.x, _g.y)), _nd[0] if _nd else 0.0]))
 props['shelter'] = [_zast[i][3] for i in pristresky(_zast)]   # OSM shelter=no bez přístřešku, z bodů do 14 m přednost shelter=yes
 # lampy podél ulic (v datech jich je jen pár desítek)
 lamp_tree = shapely.STRtree(lamp_pts) if lamp_pts else None
@@ -1788,6 +1855,10 @@ if LESM is not None:                         # strom jen tam, kde je na ortofotu
         if not (0 <= px_ < TWE and 0 <= py_ < TWE) or LESM[py_, px_]: return True
         return h01('z' + wkey(t[0], t[1])) < 0.3 and _sp.contains(Point(t[0], t[1]))
     trees = [t for t in trees if _ok(t)]
+for _po in UP.get('porost', []):              # hustý porost, který maska lesa nenašla (upresneni.json "porost": [{"lat", "lon", "radius"}])
+    _pg = Point(*to_local(float(_po['lon']), float(_po['lat']))).buffer(float(_po.get('radius', 30)))
+    scatter(_pg, float(_po.get('rozestup', 5)), float(_po.get('jehlicnany', 0.3)), 5, 14)
+    scatter(_pg, 4, 0.1, 2, 4, 1)                 # keře mezi stromy
 if os.path.exists('assets/stromy_orto.json'):       # stromy mimo les podle ortofota (nastroje/stromy_orto.py)
     _so = np.array(json.load(open('assets/stromy_orto.json', encoding='utf-8')), float).reshape(-1, 5)
     _sx, _sy = (np.asarray(v) for v in to_local(_so[:, 1], _so[:, 0]))
@@ -2097,7 +2168,7 @@ Image.fromarray((np.clip(lm_img, 0, 1) * 255).astype(np.uint8)).save(f'{OUT}/lig
 herds_out = []
 for h in UP.get('stada', UP.get('herds', [])):
     typ_raw = str(h.get('typ', h.get('type', 'cow'))).lower()
-    typ = 'horse' if any(k in typ_raw for k in ('kun', 'kone', 'horse')) else 'deer' if any(k in typ_raw for k in ('srn', 'deer')) else 'cow'
+    typ = 'horse' if any(k in typ_raw for k in ('kun', 'kone', 'horse')) else 'deer' if any(k in typ_raw for k in ('srn', 'deer')) else 'sheep' if any(k in typ_raw for k in ('ovc', 'ovec', 'sheep')) else 'cow'
     hx, hy = to_local(float(h['lon']), float(h['lat']))
     hr = float(h.get('radius', 30.0))
     hpt = Point(hx, hy)
