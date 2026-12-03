@@ -1137,6 +1137,8 @@ def match_doms():
             continue
         hit = [k for k in tree.query(pt.buffer(25)) if geoms[k].area > 60]
         inside = [k for k in hit if geoms[k].buffer(1.0).contains(pt)]
+        if not inside:                                     # malá stavba, ve které bod leží (kaplička, boží muka), má přednost před větším sousedem
+            inside = sorted((k for k in tree.query(pt) if geoms[k].contains(pt)), key=lambda k: -geoms[k].area)
         cand = inside or sorted(hit, key=lambda k: -geoms[k].area)
         if cand: DOM_BY_ID[idx[cand[0]].id] = d
 
