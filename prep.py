@@ -1715,7 +1715,8 @@ for _zs in UP.get('zastavky', []):                    # ruční zastávky s př�
     _nd = nearest_dir(_g, drive_tree, drive_lines, 20)
     _zast.append((_g.x, _g.y, 'yes', [_g.x, _g.y, float(ground(_g.x, _g.y)), _nd[0] if _nd else 0.0]))
 props['shelter'] = [_zast[i][3] for i in pristresky(_zast)]   # OSM shelter=no bez přístřešku, z bodů do 14 m přednost shelter=yes
-# lampy podél ulic (v datech jich je jen pár desítek)
+# lampy podél ulic (v datech jich je jen pár desítek); lampy z dat zůstávají všude
+LAMPY_ZASTAVBA = 40.0
 lamp_tree = shapely.STRtree(lamp_pts) if lamp_pts else None
 bm_arr = np.asarray(bmask)
 for l, w, c, n in drive_lines:
@@ -1729,6 +1730,9 @@ for l, w, c, n in drive_lines:
         x, y = q.x + math.cos(ang + math.pi / 2) * off, q.y + math.sin(ang + math.pi / 2) * off
         px_, py_ = pix(x, y)
         ok = AREA.contains(Point(x, y)) and 0 <= px_ < TWE and 0 <= py_ < TWE and bm_arr[py_, px_] == 0
+        if ok:                                         # jen v zástavbě: do 40 m aspoň dvě budovy (ne silnice mezi obcemi, u pole, v lese)
+            near = btree.query(Point(x, y), predicate='dwithin', distance=LAMPY_ZASTAVBA)
+            ok = int((barea[near] >= 25).sum()) >= 2
         if ok and lamp_tree is not None:
             i = lamp_tree.nearest(Point(x, y)); ok = lamp_pts[i].distance(Point(x, y)) > 18
         if ok and not any(abs(x - s[0]) < 12 and abs(y - s[1]) < 12 for s in props['lamp'][-6:]):
