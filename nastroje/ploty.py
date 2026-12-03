@@ -25,6 +25,8 @@ RW = {'motorway': 18, 'trunk': 12, 'primary': 10, 'secondary': 9, 'tertiary': 8,
 SIDEWALK = {'trunk', 'primary', 'secondary', 'tertiary', 'residential', 'unclassified'}   # jako v prep.py: chodník do w/2 + 1,9 m
 CHODNIK = 2.1
 SKRYT = ('fence', 'hedge', 'wall', 'retaining_wall')
+U_DOMU = 6.0               # plot do ulice jen v pásu kolem domu: vzdálenost domu od plotu + tolik metrů do stran (dlouhá zahrada vedle domu plot nemá)
+BOK = 40.0                 # kus plotu, který s nejbližší silnicí svírá víc než tolik stupňů, vede podél boku pozemku: pryč
 
 
 def h(*k):
@@ -79,6 +81,36 @@ def odecti(ls, maska):
     return [q for l in ls for q in kusy(l.difference(maska)) if q.length >= MIN_KUS] if maska is not None else ls
 
 
+def u_domu(ls, domy):
+    """jen kusy plotu před domem: kolem domů pás široký jako jejich vzdálenost od plotu + U_DOMU"""
+    if not ls or not domy: return ls
+    d = unary_union(domy); dist = min(d.distance(l) for l in ls)
+    return odecti(ls, shapely.difference(unary_union(ls).buffer(1), d.buffer(dist + U_DOMU)))
+
+
+def bez_boku(ls, silnice, sr):
+    """úseky plotu skoro kolmé na nejbližší ulici (bok pozemku, ne čelo do ulice) vynechá; ulice = silnice široká aspoň 5 m
+    do 20 m od plotu (vjezd na pozemek ani polní cesta směr nedávají), bez ní kus zůstane"""
+    if not ls or sr is None: return ls
+    out = []
+    for l in ls:
+        c = list(l.coords); kus = [c[0]]
+        for a, b in zip(c, c[1:]):
+            m = shapely.Point((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+            js = [j for j in sr.query(m.buffer(20)) if silnice[j][1] >= 5]
+            if not js: kus.append(b); continue
+            s = min((silnice[j][0] for j in js), key=m.distance); t = s.project(m)
+            p0, p1 = s.interpolate(max(t - 2, 0)), s.interpolate(min(t + 2, s.length))
+            u = np.subtract(b, a); v = (p1.x - p0.x, p1.y - p0.y)
+            cos = abs(np.dot(u, v)) / max(np.linalg.norm(u) * np.hypot(*v), 1e-9)
+            if cos >= np.cos(np.radians(BOK)): kus.append(b)
+            else:
+                if len(kus) > 1: out.append(shapely.LineString(kus))
+                kus = [b]
+        if len(kus) > 1: out.append(shapely.LineString(kus))
+    return [q for q in out if q.length >= MIN_KUS]
+
+
 def brana(ls, bod):
     """mezera BRANA na nejdelším kusu, co nejblíž k bodu (domu); kratší kus zůstane celý"""
     if not ls: return ls
@@ -106,6 +138,7 @@ def odhad(parcely, budovy, silnice, voda, ploty, stat=None):
              'voda': [g.buffer(0.5) for g in voda], 'plot z dat': [l.buffer(ODSTUP) for l in ploty]}
     stromy = {k: (STRtree(v), v) for k, v in masky.items() if v}
     sr = STRtree([l for l, _, _ in silnice]) if silnice else None
+    sb = STRtree(budovy)
 
     def cisti(ls):
         for k, (t, gs) in stromy.items():
@@ -120,6 +153,10 @@ def odhad(parcely, budovy, silnice, voda, ploty, stat=None):
         pas = [masky['silnice'][j] for j in stromy['silnice'][0].query(p) if silnice[j][2]] if silnice else []
         ls = do_ulice(p, unary_union(blizko), unary_union(pas) if pas else None) if blizko or pas else []
         ls = cisti(ls)
+        pred = sum(q.length for q in ls)
+        ls = u_domu(ls, [budovy[j] for j in sb.query(p) if DUM[0] <= budovy[j].area <= DUM[1] and p.intersection(budovy[j]).area > 0.5 * budovy[j].area])
+        ls = bez_boku(ls, silnice, sr)
+        stat['mimo dům a boky'] = stat.get('mimo dům a boky', 0) + pred - sum(q.length for q in ls)
         if ls: s_ulici += 1
         vjezd = sr is not None and any(p.intersects(silnice[j][0]) for j in sr.query(p))   # cesta vjíždí na pozemek = mezera už je
         if not vjezd: ls = brana(ls, p.centroid)
