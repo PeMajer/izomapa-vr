@@ -127,8 +127,8 @@ def tvar(poly, xyz, zem=None):
     # členitá střecha, kterou díly nevystihnou (vikýře, přístavby, různé výšky), nebo šum
     if E[b] > 0.25 or E[b] > e['rovina'] * 0.6: e['proc'] = 'chyba modelu'; return None, 0, [], e
     if O[b] > 0.08: e['proc'] = 'body mimo'; return None, 0, [], e
-    # sklon pod 25° (render kreslí 40°, na ortofotu tu nejčastěji sporné haly, nízké valby a jejich kusy) nebo nad 63°
-    if not 0.47 < K[b] < 2.0: e['proc'] = 'sklon'; return None, 0, [], e
+    # sklon pod 15° vypadá v mapě jako plochá (a bývá to sporná hala), nad 63° je to šum; prep.py výšku střechy podle sklonu sníží
+    if not 0.27 < K[b] < 2.0: e['proc'] = 'sklon'; return None, 0, [], e
     # díly v poloze půdorysu (posun vůči laseru jen pro proložení), render z něj kreslí zdi
     return t, round(math.degrees(math.atan(K[b]))), otoc(ot), e
 
@@ -213,9 +213,9 @@ if __name__ == '__main__':
     res, stat = {}, {}
     Ti = Transformer.from_crs(5514, 4326, always_xy=True)
     for k, (ok, zem, laser) in sorted(acc.items()):
-        # nad 650 m² kreslí prep.py střechu plochou tak jako tak
+        # velké budovy (statky, stodoly, bytové domy do U) taky: bez jistého tvaru by je prep.py kreslil plochou
         zem = np.concatenate(zem)
-        if P[k].geom_type != 'Polygon' or not 25 <= P[k].area <= 650 or len(zem) < 2: continue
+        if P[k].geom_type != 'Polygon' or not 25 <= P[k].area <= 3000 or len(zem) < 2: continue
         r = vyber(P[k], np.vstack(ok), np.vstack(laser), float(np.median(zem)), zdroje.get(ids[k]))
         q = f'{r[0]} ({r[3]})' if r else 'nejisté'; stat[q] = stat.get(q, 0) + 1
         if r: res[ids[k]] = [r[0], r[1], zemepisne(r[2], Ti)]

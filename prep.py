@@ -996,6 +996,14 @@ bld = load('building')
 # jen budovy z OpenStreetMap (nebo ručně potvrzené v upresneni.json)
 bld = radky(bld, [(s is not None and any(x['dataset'] == 'OpenStreetMap' for x in s)) or i_ in UP['b'] for s, i_ in zip(bld.sources, bld.id)]).reset_index(drop=True)
 bld = bld[~bld.id.isin(UP.get('skryt_budovy', []))].reset_index(drop=True)   # duplicitní budovy v datech (např. části kostela přes celý obrys)
+# půdorysy oříznuté podle povrchu DMP OK (nastroje/pudorysy.py): dvůr nebo zídka v půdorysu pryč, statek rozdělený na stavení;
+# každý kus má vlastní výšky (medián, p90). Tvar střechy z tvary_strech.py byl změřený na starém půdorysu, proto se u nich nebere.
+PUD = json.load(open('assets/pudorysy.json', encoding='utf-8')) if os.path.exists('assets/pudorysy.json') else {}
+for _i in UP.get('pudorysy_ne', []): PUD.pop(_i, None)
+for _i, _k in UP.get('pudorysy', {}).items(): PUD[_i] = [[[[lo, la] for la, lo in q], None, None] for q in _k]   # ruční rozdělení [[lat, lon], …] na kusy
+for _i in PUD: TVARY.pop(_i, None); HREBENY.pop(_i, None)
+if PUD and len(bld):
+    bld['geom'] = [MultiPolygon([Polygon([to_local(*c) for c in k[0]]) for k in PUD[i_]]) if i_ in PUD else g for i_, g in zip(bld.id, bld.geom)]
 for i, r in bld.iterrows():                             # výšky z upřesnění mají přednost před daty
     if 'h' in UP['b'].get(r.id, {}): bld.at[i, 'height'] = UP['b'][r.id]['h']
 if len(bld) and UP['roofs']:                            # přístřešky nástupišť (nejsou v OSM jako budovy)
@@ -1365,6 +1373,7 @@ for _, r in bld.iterrows():
         tw_piece = inside[0] if inside else max(range(len(pieces)), key=lambda k: pieces[k].area)
     for pi, p in enumerate(pieces):
         if not EXT.intersects(p): continue
+        if r.id in PUD and pi < len(PUD[r.id]) and PUD[r.id][pi][1] is not None: DMP[r.id] = PUD[r.id][pi][1:3]   # výšky kusu
         cen = p.centroid
         own = AREA.contains(cen)
         if not own and not CLIP.contains(cen): continue         # těžiště mimo mapu: budova nikomu nepatří
@@ -1427,8 +1436,10 @@ for _, r in bld.iterrows():
                 and not (floors and floors >= 6) and not (hgt and hgt >= 18):
             rs = 'hipped' if h01(key + 't') < 0.6 else 'gabled'
         if rs is None:
-            if c in FLAT_CLS or area > 650: rs = 'flat'
-            elif c in PITCHED_CLS or (not c and 25 < area < 400): rs = 'gabled' if h01(key) < 0.62 else 'hipped'
+            # laser ukazuje hřeben výš než střed střechy: šikmá i u velké budovy (statek, stodola, bytový dům do U)
+            sikma_l = r.id in DMP and DMP[r.id][0] >= 3 and DMP[r.id][1] - DMP[r.id][0] > 1.5
+            if c in FLAT_CLS or (area > 650 and not sikma_l): rs = 'flat'
+            elif c in PITCHED_CLS or (not c and (25 < area < 400 or sikma_l)): rs = 'gabled' if h01(key) < 0.62 else 'hipped'
             else: rs = 'flat'
         # tvar z laseru má přednost před odhadem (náhoda, snímek), ne před OSM, dominantou a ruční úpravou
         tv = TVARY.get(r.id) if not lm and not panel and c != 'roof' and not ROOF_MAP.get(r.roof_shape if isinstance(r.roof_shape, str) else '') else None
@@ -1476,8 +1487,17 @@ for _, r in bld.iterrows():
             if panel: med = group_med(p.buffer(0.8), med)   # sekce jednoho paneláku stejně vysoké
             if rs == 'flat': total = eave = med
             else:
-                if area < 200 and top - med > max(4, 0.6 * rect_dims(p)[1]): top = med + 1.5   # malá stavba pod stromem: p90 je koruna, ne hřeben (hřeben bývá nad mediánem nejvýš ~polovinu šířky domu)
-                total = max(top, med + 1); eave = max(2.2, total - roofh)
+                if area < 200 and top - med > max(4, 0.6 * rect_dims(p)[1]):   # malá stavba pod stromem: p90 je koruna, ne hřeben (hřeben bývá nad mediánem nejvýš ~polovinu šířky domu)
+                    total = med + 1.5; eave = max(2.2, total - roofh)
+                else:
+                    # výška střechy z laseru místo pevných 40° (render ji bere jako strop): změřený sklon z tvary_strech.py,
+                    # jinak z rozdílu p90 a mediánu (u sedlové i valbové střechy je to asi 0,4 výšky střechy).
+                    # Okap z mediánu: medián leží v polovině výšky sedlové střechy a ve 0,3 valbové.
+                    if tv and rs == tv[0] and tv[1] and parts:
+                        rh_l = max(pp[4] for pp in parts) / 2 * math.tan(math.radians(tv[1]))
+                    else: rh_l = 2.5 * (top - med)
+                    roofh = min(max(rh_l, 1.0), roofh)
+                    eave = max(2.2, med - (0.3 if rs == 'hipped' else 0.5) * roofh); total = eave + roofh
         if c == 'roof': style = 12; total = hgt if hgt and hgt < 12 else 4.5; eave = total
         if c in ('retail', 'commercial') and area > 1500 and not tenement: style = 3     # obchodní centra: pásy oken
         pal = TEN_WALLS if style == 11 else PANEL if style == 1 else WALLS
