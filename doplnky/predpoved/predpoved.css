@@ -15,3 +15,8 @@ dialog.pred-dlg table.pred-dny td { padding: 6px 4px; border-top: 1px solid colo
 dialog.pred-dlg table.pred-dny .r { text-align: right; }
 dialog.pred-dlg .pred-dal { width: 100%; margin-top: 10px; }
 @media (max-width: 480px) { dialog.pred-dlg .pred-hod { grid-template-columns: repeat(3, 1fr); } }
+dialog.pred-dlg .pred-st { margin: 10px 0 12px; padding: 8px 10px; border-left: 3px solid var(--grass); background: color-mix(in srgb, var(--muted) 10%, transparent); }
+dialog.pred-dlg .pred-st-t { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-top: 2px; }
+dialog.pred-dlg .pred-st-t.stare { opacity: .6; }
+dialog.pred-dlg .pred-st-teplota { font-size: 1.4rem; font-weight: 700; white-space: nowrap; }
+dialog.pred-dlg .pred-st-web { display: inline-block; margin-top: 4px; font-size: .85rem; }
