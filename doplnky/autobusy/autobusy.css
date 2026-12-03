@@ -1,0 +1,14 @@
+.bus-box { margin: 6px 0 0; }
+.bus-zast { margin: 10px 0 4px; font-family: var(--display); color: var(--grass); }
+.bus-link { background: none; border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; text-decoration: underline dotted; }
+.bus-nic { font-size: .8rem; opacity: .75; }
+.bus-list { list-style: none; margin: 0; padding: 0; }
+.bus-row { display: flex; gap: 8px; align-items: baseline; width: 100%; background: none; border: 0; border-bottom: 1px solid rgba(255, 255, 255, .08);
+  padding: 4px 2px; color: inherit; font: inherit; font-size: .85rem; text-align: left; cursor: pointer; }
+.bus-row:hover { background: rgba(255, 255, 255, .06); }
+.bus-cas { font-variant-numeric: tabular-nums; min-width: 3.2em; }
+.bus-linka { font-family: var(--display); background: #f4f1e8; color: #1d2433; padding: 0 5px; border-radius: 3px; }
+.bus-cil { flex: 1; }
+.bus-za { font-size: .75rem; opacity: .75; white-space: nowrap; }
+.bus-row.jede .bus-linka { background: var(--lamp, #f2c14e); }
+.bus-row.jede .bus-za::before { content: '● '; color: #6fcf6f; }

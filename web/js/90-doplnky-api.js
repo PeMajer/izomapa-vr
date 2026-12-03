@@ -33,6 +33,14 @@
     },
     getView() { const c = viewer.viewport.getCenter(true); return { x: c.x * W, y: c.y * W, zoom: viewer.viewport.getZoom(true) }; },
     getCam: () => ({ ...cam, w: W, h: Hh }),
+    // MHD podle jízdního řádu (site/mhd.json): null, dokud se nenačte. stops [{n (index jména), x, y, ix, iy}], names, routes [linka, typ],
+    // trips (formát mhd.py), active() = [[index spoje, s od odjezdu, s do odjezdu na konečné]], departures(n, s dopředu) = [[s do odjezdu, spoj]],
+    // tripIndex(spoj), follow(index spoje) = pohled jede za vozem (jako po kliknutí na něj), showStop(zastávka) = karta s odjezdy
+    getMhd() {
+      if (!MHD.on || !MHD.stopPts) return null;
+      return { stops: MHD.stopPts, names: MHD.names, routes: MHD.routes, trips: MHD.trips, active: () => MHD.act,
+        departures: (n, ahead) => stopDepartures(n, ahead), tripIndex: (t) => MHD.trips.indexOf(t), follow: (i) => mhdFollow(i), showStop: (s) => showStop(s) };
+    },
     toImg: (x, y, h = 0) => toImg(x, y, h),
     imgToWorld: (ix, iy) => imgToWorld(ix, iy),
     gz: (x, y) => gz(x, y),

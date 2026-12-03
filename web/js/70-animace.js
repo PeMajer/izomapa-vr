@@ -483,13 +483,13 @@
       index.push({ label: nm, kind: 'zastávka', k: `c${Math.round(s.x / (2 * cam.half))}_${Math.round(s.y / (2 * cam.half))}`, n: norm(nm), go: () => { goTo(s.ix, s.iy, 2); showStop(s); } });
     }
   }
-  function stopDepartures(nid) {                             // [s do odjezdu, spoj] na hodinu dopředu (bez cílové zastávky spoje), i noční spoje po půlnoci
+  function stopDepartures(nid, ahead = 3600) {              // [s do odjezdu, spoj] na hodinu (ahead s) dopředu (bez cílové zastávky spoje), i noční spoje po půlnoci
     const p = pragueNow();
     const today = mhdDay(p.d, p.wd), yest = mhdDay(ymd(p.d, -1), (p.wd + 6) % 7), tom = mhdDay(ymd(p.d, 1), (p.wd + 1) % 7), out = [];
     for (const [svc, base] of [[today, 0], [yest, -86400], [tom, 86400]]) for (const t of MHD.trips) {
       if (!svc.has(t[2]) || MHD.routes[t[0]][1] === 2) continue;
       const z = t[6];
-      for (let k = 0; k < z.length - 2; k += 2) if (z[k] === nid) { const dt = base + t[3] + z[k + 1] - p.s; if (dt >= -20 && dt <= 3600) out.push([dt, t]); }
+      for (let k = 0; k < z.length - 2; k += 2) if (z[k] === nid) { const dt = base + t[3] + z[k + 1] - p.s; if (dt >= -20 && dt <= ahead) out.push([dt, t]); }
     }
     return out.sort((a, b) => a[0] - b[0]);
   }

@@ -1,0 +1,9 @@
+{
+  "id": "autobusy",
+  "name": "Autobusy",
+  "version": "1.0.0",
+  "description": "Tlačítko 🚌 v liště: nejbližší odjezdy autobusů z vybraných zastávek (assets/doplnky/autobusy.json) a autobusy, které právě jedou po mapě; kliknutí na spoj přiblíží mapu a pohled jede za vozem. Potřebuje MHD (mesto.json mhd.gtfs, mhd.py).",
+  "hook": "overlay_hook.py",
+  "scripts": ["autobusy.js"],
+  "styles": ["autobusy.css"]
+}
