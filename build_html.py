@@ -85,6 +85,11 @@ def postav_stranku(M, html_out='site/index.html', og_cesta='og.jpg', je_obec=Fal
         'FONT_NAZVU_GF': ('&family=' + M['font_nazvu'].replace(' ', '+')) if M.get('font_nazvu') else '',
         'FONT_NAZVU': (f'"{M["font_nazvu"]}", ' if M.get('font_nazvu') else '') + 'var(--display)',
         'FONT_NAZVU_VELIKOST': str(float(M.get('font_nazvu_velikost', 1))),
+        # vlastní font rozhraní místo Pixelify Sans (nadpisy, tlačítka, štítky; mesto.json "font_rozhrani": název z Google Fonts).
+        # font-size-adjust srovná výšku velkých písmen na Atkinson Hyperlegible (0,668), takže text karet se nezmění
+        # a úzký pixelový font (VT323) nevyjde drobný
+        'FONT_ROZHRANI_GF': ('&family=' + M['font_rozhrani'].replace(' ', '+')) if M.get('font_rozhrani') and M.get('font_rozhrani') != M.get('font_nazvu') else '',
+        'FONT_ROZHRANI_CSS': (f'html:root {{ --display: "{M["font_rozhrani"]}", "Courier New", monospace; font-size-adjust: cap-height 0.668; font-synthesis-weight: none; }}') if M.get('font_rozhrani') else '',
         'HLASENI': 'true' if M.get('hlaseni') else 'false',
         'STATISTIKA': 'true' if M.get('statistika') else 'false',
         'VITR': 'true' if M.get('vitr') else 'false',
