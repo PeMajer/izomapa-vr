@@ -3,7 +3,7 @@
 python prep.py [složka_s_daty]
 """
 import hashlib, json, math, os, random, sys
-import numpy as np, pandas as pd, shapely, pyarrow.parquet as pq
+import numpy as np, pandas as pd, shapely, shapely.affinity, pyarrow.parquet as pq
 from shapely.geometry import LineString, MultiPolygon, Point, Polygon, box
 from shapely.ops import transform
 from PIL import Image, ImageDraw, ImageFilter
@@ -1073,6 +1073,21 @@ def max_rect(M):
     return best[1]
 
 
+def protahni(p, part, maxd=4.0):
+    """díl střechy z laseru (cx, cy, úhel, délka, šířka) protáhne podél hřebene k okraji půdorysu p, na každé straně nejvýš o maxd m:
+    laser díl měří uvnitř střechy, konec půdorysu za ním by se jinak kreslil jako plochý schod"""
+    cx, cy, a, L, W = part
+    ux, uy = math.cos(a), math.sin(a)
+    pas = shapely.affinity.rotate(shapely.geometry.box(cx - 500, cy - W / 2, cx + 500, cy + W / 2), a, origin=(cx, cy), use_radians=True)
+    q = p.intersection(pas)
+    if q.is_empty: return part
+    t = [(x - cx) * ux + (y - cy) * uy for x, y in np.asarray(shapely.get_coordinates(q))]
+    t0, t1 = max(min(t), -L / 2 - maxd), min(max(t), L / 2 + maxd)
+    t0, t1 = min(t0, -L / 2), max(t1, L / 2)                    # jen prodloužit, nikdy nezkrátit
+    m = (t0 + t1) / 2
+    return [round(cx + ux * m, 2), round(cy + uy * m, 2), a, round(t1 - t0, 2), W]
+
+
 def roof_parts(p, ang):
     """rozloží půdorys na obdélníky (tvar L/T/U) -> [[cx, cy, úhel, L, W], ...]"""
     cs = 0.6
@@ -1459,7 +1474,7 @@ for _, r in bld.iterrows():
             parts = [[round(obb.centroid.x, 2), round(obb.centroid.y, 2), round(ang, 4), round(L, 2), round(Wd, 2)]] \
                 if area / max(obb.area, 1) > 0.9 else roof_parts(p, ang)
             if tv and rs == tv[0] and tv[2]:              # díly a směry hřebenů změřené laserem (dům do L, T, hřeben podél kratší strany)
-                parts = [[*(round(float(v), 2) for v in to_local(lon, lat)), round(math.radians(u), 4), dl, sr] for lon, lat, u, dl, sr in tv[2]]
+                parts = [protahni(p, [*(round(float(v), 2) for v in to_local(lon, lat)), round(math.radians(u), 4), dl, sr]) for lon, lat, u, dl, sr in tv[2]]
             if not parts: rs = 'flat'
         roofh = min(max(pp[4] for pp in parts) / 2 * math.tan(math.radians(40)), 7.0) if parts else 0.0
         if tenement:
