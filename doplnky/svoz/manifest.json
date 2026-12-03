@@ -1,0 +1,9 @@
+{
+  "id": "svoz",
+  "name": "Svoz odpadu",
+  "version": "1.0.0",
+  "description": "Tlačítko 🗑️ v liště: karta s nejbližšími svozy odpadu podle rozpisu \"svoz\" v mesto.json, pro vybranou část obce (assets/doplnky/svoz.json). Kliknutí na název části přesune mapu k ní.",
+  "hook": "overlay_hook.py",
+  "scripts": ["svoz.js"],
+  "styles": ["svoz.css"]
+}

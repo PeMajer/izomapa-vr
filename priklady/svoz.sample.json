@@ -1,0 +1,8 @@
+{
+  "_pozn": "Karta svozu odpadu (doplněk svoz): tlačítko 🗑️ v liště ukáže nejbližší svozy podle rozpisu \"svoz\" v mesto.json. casti = výchozí část obce v roletce (první z nich), dni = kolik dní dopředu (7–90), zdroj a zdroj_url (jen https) = odkaz na svozový kalendář obce.",
+  "nazev": "Svoz odpadu",
+  "casti": ["Staré Splavy"],
+  "dni": 28,
+  "zdroj": "svozový kalendář obce",
+  "zdroj_url": "https://example.org/svoz"
+}

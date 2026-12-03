@@ -1,0 +1,16 @@
+.svoz-box { margin: 6px 0 0; }
+.svoz-hlava { display: flex; gap: 8px; align-items: center; margin: 8px 0 6px; }
+.svoz-sel { flex: 1; background: rgba(255, 255, 255, .08); color: inherit; border: 1px solid rgba(255, 255, 255, .2); border-radius: 3px; padding: 3px 4px; font: inherit; }
+.svoz-sel option { color: #1d2433; }
+.svoz-link { background: none; border: 0; padding: 0; color: var(--grass); font: inherit; cursor: pointer; text-decoration: underline dotted; white-space: nowrap; }
+.svoz-nic { font-size: .8rem; opacity: .75; }
+.svoz-list { list-style: none; margin: 0; padding: 0; }
+.svoz-row { display: flex; gap: 8px; align-items: baseline; border-bottom: 1px solid rgba(255, 255, 255, .08); padding: 4px 2px; font-size: .85rem; }
+.svoz-row.dnes { background: rgba(255, 255, 255, .07); }
+.svoz-den { font-variant-numeric: tabular-nums; min-width: 4.6em; font-family: var(--display); }
+.svoz-odpady { flex: 1; display: flex; flex-wrap: wrap; gap: 2px 10px; }
+.svoz-odpad { white-space: nowrap; }
+.svoz-dot { display: inline-block; width: .7em; height: .7em; border-radius: 2px; margin-right: 4px; vertical-align: -1px; border: 1px solid rgba(0, 0, 0, .35); }
+.svoz-za { font-size: .75rem; opacity: .75; white-space: nowrap; }
+.svoz-zdroj { margin-top: 8px; font-size: .75rem; opacity: .75; }
+.svoz-zdroj a { color: inherit; }
