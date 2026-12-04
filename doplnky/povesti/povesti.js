@@ -22,6 +22,7 @@
     if ($('report')) $('report').hidden = true;
     t.textContent = KARTA + p.nazev;
     txt.hidden = false; txt.textContent = `📍 ${m.n}`;
+    if (m.l) txt.append(el('div', 'pov-lok', m.l));                   // kde to je vůči obci (hook z adres ČÚZK nebo ruční „lokalita“)
     const box = el('div', 'pov-box'); box.id = 'povBox';
     const nav = el('div', 'pov-nav'), zpet = el('button', 'px-btn', '‹ Předchozí'), dal = el('button', 'px-btn', 'Další ›');
     zpet.type = dal.type = 'button'; zpet.disabled = i === 0; dal.disabled = i === G.length - 1;

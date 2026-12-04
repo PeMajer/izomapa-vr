@@ -1,5 +1,7 @@
 """Pověsti (doplněk): místa z assets/doplnky/povesti.json promítne do mapy a obrázky (assets/doplnky/povesti/<soubor>)
-převede na pixel-art do site/doplnky/povesti/img/ (jako fotky míst v overlay.py). Místo bez pověstí nebo mimo mapu vynechá."""
+převede na pixel-art do site/doplnky/povesti/img/ (jako fotky míst v overlay.py). Místo bez pověstí nebo mimo mapu vynechá.
+Ke každému místu doplní lokalitu (kde to je vůči obci): ruční "lokalita" v souboru, jinak z adres ČÚZK (data_all/address.parquet,
+postal_city = obec nebo její část): do 150 m od adresy „v obci X“, dál „1,2 km jihovýchodně od středu obce X“ (střed = medián adres)."""
 from __future__ import annotations
 
 import json
@@ -7,6 +9,40 @@ from pathlib import Path
 from typing import Any
 
 JISTOTY = {'dolozena', 'stredni', 'slaba'}
+SMERY = ['východně', 'severovýchodně', 'severně', 'severozápadně', 'západně', 'jihozápadně', 'jižně', 'jihovýchodně']
+
+
+def obce_z_adres() -> dict[str, list[tuple[float, float]]]:
+    """{název obce nebo části: [(x, y) adres v m od středu mapy]}; bez adres ČÚZK prázdné"""
+    p = Path('data_all/address.parquet')
+    if not p.is_file():
+        return {}
+    import pyarrow.parquet as pq
+    import shapely
+    import geo
+    out: dict[str, list[tuple[float, float]]] = {}
+    for r in pq.read_table(p, columns=['postal_city', 'geometry']).to_pylist():
+        if r['postal_city'] and r['geometry']:
+            x, y = shapely.from_wkb(r['geometry']).coords[0][:2]
+            lx, ly = geo.to_local(x, y)
+            out.setdefault(r['postal_city'], []).append((float(lx), float(ly)))
+    return out
+
+
+def lokalita(x: float, y: float, obce: dict[str, list[tuple[float, float]]]) -> str:
+    import math
+    best = min(((math.hypot(ax - x, ay - y), n) for n, pts in obce.items() for ax, ay in pts), default=None)
+    if not best:
+        return ''
+    d, n = best
+    if d <= 150:
+        return f'v obci {n}'
+    pts = obce[n]
+    cx, cy = sorted(p[0] for p in pts)[len(pts) // 2], sorted(p[1] for p in pts)[len(pts) // 2]
+    dc = math.hypot(x - cx, y - cy)
+    smer = SMERY[round(math.atan2(y - cy, x - cx) / (math.pi / 4)) % 8]
+    vzd = f'{round(dc / 50) * 50} m' if dc < 1000 else f'{dc / 1000:.1f} km'.replace('.', ',')
+    return f'{vzd} {smer} od středu obce {n}'
 
 
 def pixel(src: Path, dst: Path, h: int = 120, barev: int = 48) -> None:
@@ -26,6 +62,7 @@ def build_overlay(ctx: dict[str, Any]) -> dict[str, Any] | bool:
     grounds, half = cam.get('grounds') or [], cam.get('half') or 0
     img_dst = Path(ctx['site_dir']) / 'doplnky' / 'povesti' / 'img'
     out = []
+    obce = obce_z_adres() if any(not m.get('lokalita') for m in raw if isinstance(m, dict)) else {}
     for m in raw:
         try:                                             # ručně psaný soubor nesmí shodit sdílený overlay.py
             lat, lon = float(m['lat']), float(m['lon'])
@@ -48,5 +85,6 @@ def build_overlay(ctx: dict[str, Any]) -> dict[str, Any] | bool:
             P.append(q)
         P.sort(key=lambda q: ['dolozena', 'stredni', 'slaba'].index(q['jistota']))   # nejlépe doložená první
         ix, iy = ctx['project_xy'](lat, lon)
-        out.append({'n': str(m.get('nazev', ''))[:80], 'lat': lat, 'lon': lon, 'ix': round(ix, 1), 'iy': round(iy, 1), 'p': P})
+        lok = str(m.get('lokalita') or lokalita(x, y, obce))[:120]
+        out.append({'n': str(m.get('nazev', ''))[:80], 'l': lok, 'lat': lat, 'lon': lon, 'ix': round(ix, 1), 'iy': round(iy, 1), 'p': P})
     return {'m': out} if out else False
