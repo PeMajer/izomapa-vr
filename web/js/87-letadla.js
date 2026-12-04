@@ -11,8 +11,15 @@
     return { cat: alt < 3000 && speed < 110 ? 'light' : 'jet', name: '' };
   }
   const PLANESPR = new Map(), PLANESH = new Map();
-  function planeSprite(cat, k) {
-    const key = `${cat}|${k}`;
+  // barvy letadel (nad zasněženou krajinou by bílé zaniklo): trup a ocasní plocha podle letu (planeLiv), ne podle skutečné společnosti
+  const LIV_JET = [[[58, 104, 178], [246, 248, 252]], [[200, 58, 50], [36, 44, 70]], [[232, 132, 40], [36, 58, 110]], [[46, 138, 98], [246, 248, 252]], [[36, 58, 110], [232, 132, 40]], [[246, 248, 252], [26, 78, 146]]];
+  const LIV_LIGHT = [[[250, 250, 252], [224, 44, 34]], [[244, 200, 50], [40, 70, 150]], [[250, 250, 252], [40, 110, 190]], [[226, 92, 40], [250, 250, 252]]];
+  const planeLiv = (p) => {
+    if (p.liv == null) { let h = 7; for (const ch of String(p.id)) h = (h * 31 + ch.charCodeAt(0)) | 0; p.liv = Math.abs(h) % (p.cat === 'jet' ? LIV_JET.length : LIV_LIGHT.length); }
+    return p.liv;
+  };
+  function planeSprite(cat, k, liv = 0) {
+    const key = `${cat}|${k}|${liv}`;
     if (PLANESPR.has(key)) return PLANESPR.get(key);
     const a = k / NDIR * Math.PI * 2, fx_ = Math.cos(a), fy_ = Math.sin(a), sxv = -fy_, syv = fx_;
     const O = toImg(0, 0, 0), R = (s, t, h) => { const p = toImg(fx_ * s + sxv * t, fy_ * s + syv * t, h); return [p[0] - O[0], p[1] - O[1]]; };
@@ -25,7 +32,7 @@
     };
 
     if (cat === 'jet') {
-      const WH = [246, 248, 252], BELLY = [208, 214, 224], WING = [224, 228, 234], FIN = [26, 78, 146], GL = [40, 52, 70], ENG = [170, 175, 184];
+      const [WH, FIN] = LIV_JET[liv % LIV_JET.length], BELLY = [208, 214, 224], WING = [224, 228, 234], GL = [40, 52, 70], ENG = [170, 175, 184];
       const l = 14, w = 13, r = 1.25, h0 = 0;
       const ring = (s, scale = 1, zOff = 0) => [
         [s, 0, h0 + zOff + r * scale * 1.1],
@@ -81,7 +88,7 @@
         Q([[hRootB, side * 0.4, 0.7], [hTipB, hw, 0.8], [hTipF, hw, 0.8], [hRootF, side * 0.4, 0.7]], BELLY, [0, 0, -1]);
       }
     } else {
-      const WH = [250, 250, 252], RED = [224, 44, 34], GL = [42, 54, 72];
+      const [WH, RED] = LIV_LIGHT[liv % LIV_LIGHT.length], GL = [42, 54, 72];
       const l = 4.4, w = 5.6, r = 0.72;
       const P1 = [l, 0, 0], P2 = [l - 1.2, -r, -r * 0.6], P3 = [l - 1.2, r, -r * 0.6], P4 = [l - 1.2, r, r * 0.8], P5 = [l - 1.2, -r, r * 0.8];
       const T2 = [-l, -r * 0.3, 0.2], T3 = [-l, r * 0.3, 0.2], T4 = [-l, r * 0.3, 0.6], T5 = [-l, -r * 0.3, 0.6];
@@ -139,8 +146,12 @@
       sg.fillStyle = 'rgba(15, 22, 35, 0.22)';
       sg.fill();
     }
-    const res = { c: canvas, x0: minX - pad, y0: minY - pad };
-    PLANESH.set(key, { c: shCanvas, x0: minX - pad, y0: minY - pad });
+    const sil = document.createElement('canvas');                       // tmavá silueta pro obrys (kreslí se posunutá o 1 px obrazovky)
+    sil.width = canvas.width; sil.height = canvas.height;
+    const lg = sil.getContext('2d'); lg.drawImage(canvas, 0, 0); lg.globalCompositeOperation = 'source-in';
+    lg.fillStyle = 'rgba(18, 22, 32, 0.9)'; lg.fillRect(0, 0, sil.width, sil.height);
+    const res = { c: canvas, sil, x0: minX - pad, y0: minY - pad };
+    PLANESH.set(`${cat}|${k}`, { c: shCanvas, x0: minX - pad, y0: minY - pad });
     PLANESPR.set(key, res);
     return res;
   }
@@ -367,11 +378,12 @@
 
       const rad = p.track * Math.PI / 180;
       const k = ((Math.round(Math.atan2(Math.cos(rad), Math.sin(rad)) / (Math.PI * 2) * NDIR) % NDIR) + NDIR) % NDIR;
-      const spr = planeSprite(p.cat, k);
+      const spr = planeSprite(p.cat, k, planeLiv(p));
 
       const sW = Math.max(16, Math.round(spr.c.width * sx)), sH = Math.max(16, Math.round(spr.c.height * sx));
       const scR = sW / spr.c.width;
       const imgX = Math.round(X_pl + spr.x0 * scR), imgY = Math.round(Y_pl + spr.y0 * scR);
+      for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) ctx.drawImage(spr.sil, imgX + dx, imgY + dy, sW, sH);   // obrys, aby bylo letadlo vidět i nad sněhem
       ctx.drawImage(spr.c, imgX, imgY, sW, sH);
 
       PLANES.drawn.push([X_pl, Y_pl, p]);
