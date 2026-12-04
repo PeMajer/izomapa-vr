@@ -76,6 +76,10 @@ def build_overlay(ctx: dict[str, Any]) -> dict[str, Any] | bool:
         for p in pov:
             q = {k: p[k] for k in ('nazev', 'text', 'druh') if p.get(k)}
             q['jistota'] = p.get('jistota') if p.get('jistota') in JISTOTY else 'slaba'
+            if p.get('baje'):                            # báje: nedoložený nebo vymyšlený příběh, v nadpisu vždy „Báje …“
+                q['jistota'] = 'baje'
+                if not q['nazev'].startswith('Báje'):
+                    q['nazev'] = 'Báje: ' + q['nazev']
             q['zdroje'] = [z for z in p.get('zdroje') or [] if isinstance(z, dict) and str(z.get('url', '')).startswith('https://')]
             o = img_src / str(p.get('obrazek', ''))
             if p.get('obrazek') and o.is_file():
@@ -83,7 +87,7 @@ def build_overlay(ctx: dict[str, Any]) -> dict[str, Any] | bool:
                 pixel(o, img_dst / (o.stem + '.webp'))
                 q['img'] = f'doplnky/povesti/img/{o.stem}.webp'
             P.append(q)
-        P.sort(key=lambda q: ['dolozena', 'stredni', 'slaba'].index(q['jistota']))   # nejlépe doložená první
+        P.sort(key=lambda q: ['dolozena', 'stredni', 'slaba', 'baje'].index(q['jistota']))   # nejlépe doložená první, báje poslední
         ix, iy = ctx['project_xy'](lat, lon)
         lok = str(m.get('lokalita') or lokalita(x, y, obce))[:120]
         out.append({'n': str(m.get('nazev', ''))[:80], 'l': lok, 'lat': lat, 'lon': lon, 'ix': round(ix, 1), 'iy': round(iy, 1), 'p': P})

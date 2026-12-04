@@ -11,3 +11,5 @@
 .pov-tag { margin-left: 0; }
 .pov-pozn { margin-top: 8px; }
 .pov-lok { font-size: .8rem; opacity: .8; margin-top: 2px; }
+.pov-tag.baje { background: #6b4fa0; }
+.pov-predel { font-weight: 700; margin-top: 6px !important; }
