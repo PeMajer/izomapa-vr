@@ -362,6 +362,7 @@
       const gz0 = gz(p.x, p.y);
       const [pix, piy] = toImg(p.x, p.y, gz0 + vH);
       const X_pl = Math.round(ox + pix * sx), Y_pl = Math.round(oy + piy * sx);
+      if (PLANES.follow === id) viewer.viewport.panTo(new OpenSeadragon.Point(pix / W, piy / W), true);   // i mimo obraz (sledování z karty letadel)
       if (!visScreen(X_pl, Y_pl, 220)) continue;
 
       const rad = p.track * Math.PI / 180;
@@ -424,9 +425,6 @@
         ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
       }
 
-      if (isFollowed) {
-        viewer.viewport.panTo(new OpenSeadragon.Point(pix / W, piy / W), true);
-      }
     }
 
     if (NL_planes.length) {

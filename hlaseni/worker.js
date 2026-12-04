@@ -93,7 +93,7 @@ async function adminSet(req, env) {
 export default {
   async fetch(req, env) {
     const p = new URL(req.url).pathname;
-    if (p === '/api/flights') return flights({ request: req });
+    if (p === '/api/flights') return flights({ request: req, env });
     if (p === '/api/pluhy') return pluhy({ request: req });
     if (p === '/api/radar') return radar({ request: req });
     if (p === '/api/koupani') return koupani({ request: req });

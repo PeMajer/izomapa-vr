@@ -41,6 +41,18 @@
       return { stops: MHD.stopPts, names: MHD.names, routes: MHD.routes, trips: MHD.trips, active: () => MHD.act,
         departures: (n, ahead) => stopDepartures(n, ahead), tripIndex: (t) => MHD.trips.indexOf(t), follow: (i) => mhdFollow(i), showStop: (s) => showStop(s) };
     },
+    // skutečná letadla nad mapou (87-letadla.js, mesto.json "letadla"): null, když jsou vypnutá nebo bez prostředníka api/flights.
+    // list() = [{id, callsign, model, name, cat (jet|light), alt m, speed m/s, track °, x, y (m od středu mapy), lat, lon}],
+    // follow(id) = pohled jede za letadlem (jako po kliknutí na něj), following() = id sledovaného nebo null
+    getPlanes() {
+      if (typeof PLANES === 'undefined' || PLANES.off || !PLANES.lastFetch) return null;   // vypnutá (stepPlanes se nevolá) nebo bez prostředníka (404)
+      return {
+        list: () => [...PLANES.list.values()].map((p) => ({ id: p.id, callsign: p.callsign, model: p.model, name: p.name, cat: p.cat,
+          alt: p.alt, speed: p.speed, track: p.track, x: p.x, y: p.y, lat: p.lat, lon: p.lon })),
+        follow: (id) => { const p = PLANES.list.get(id); if (p && PLANES.follow !== id) planeFollow(p); },
+        following: () => PLANES.follow,
+      };
+    },
     toImg: (x, y, h = 0) => toImg(x, y, h),
     imgToWorld: (ix, iy) => imgToWorld(ix, iy),
     gz: (x, y) => gz(x, y),

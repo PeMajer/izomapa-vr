@@ -1,0 +1,9 @@
+{
+  "id": "letadla",
+  "name": "Letadla",
+  "version": "1.0.0",
+  "description": "Tlačítko ✈️ v liště: skutečná letadla nad mapou a v jejím okolí (ADS-B z adsb.lol přes api/flights, mesto.json \"letadla\": true); kliknutí na let přiblíží mapu a pohled letí za letadlem.",
+  "hook": "overlay_hook.py",
+  "scripts": ["letadla.js"],
+  "styles": ["letadla.css"]
+}
