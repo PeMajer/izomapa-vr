@@ -141,6 +141,23 @@
   }
   $('ovlBtn').addEventListener('click', () => setOvl(!document.body.classList.contains('ovl-skryte')));
   try { if (localStorage.getItem('izo-ovl') === '1') setOvl(true); } catch {}
+  // jednou na telefonu bublina u tlačítek v hlavičce: že jde skrýt ovládání a zapnout celou obrazovku
+  let tipVidel = true;
+  try { tipVidel = localStorage.getItem('izo-tip-ovl') === '1'; } catch {}
+  if (isMobile() && !tipVidel) setTimeout(() => {
+    if ($('helpDlg').open || !$('panel').classList.contains('closed')) return;   // nerušit, když člověk už něco dělá
+    try { localStorage.setItem('izo-tip-ovl', '1'); } catch {}
+    const r = $('ovlBtn').getBoundingClientRect(), tip = document.createElement('div');
+    tip.className = 'tip-ovl'; tip.setAttribute('role', 'status');
+    const b = document.createElement('b'); b.textContent = 'Víc místa pro mapu';
+    tip.append(b, $('fullBtn').hidden ? 'Tímto tlačítkem schováš ovládání. Dalším klepnutím ho vrátíš.'
+      : 'Tímto tlačítkem schováš ovládání, vedle zapneš celou obrazovku.');
+    tip.style.top = `${Math.round(r.bottom + 10)}px`;
+    document.body.append(tip);
+    tip.style.setProperty('--sipka', `${Math.round(r.left + r.width / 2 - tip.getBoundingClientRect().left)}px`);   // šipka nad tlačítkem
+    const pryc = () => { tip.remove(); removeEventListener('pointerdown', pryc, true); };
+    addEventListener('pointerdown', pryc, true); setTimeout(pryc, 9000);
+  }, 2500);
   {
     const de = document.documentElement, fs = document.fullscreenEnabled && (de.requestFullscreen || de.webkitRequestFullscreen);
     if (matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || navigator.standalone) $('fullBtn').hidden = true;

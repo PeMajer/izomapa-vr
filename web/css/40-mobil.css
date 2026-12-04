@@ -22,6 +22,14 @@
   /* tlačítko Skrýt ovládání v hlavičce: jen mapa a hlavička */
   .ovl-skryte .izomapa-slot-tabs, .ovl-skryte .controls, .ovl-skryte .mbar { display: none; }
   body:has(.panel:not(.closed)) .controls, body:has(.panel:not(.closed)) .izomapa-slot-tabs { display: none; }   /* otevřené menu přes celou šířku */
+  .tip-ovl {
+    position: fixed; z-index: 6; right: max(10px, env(safe-area-inset-right, 0px)); width: min(250px, calc(100vw - 20px)); box-sizing: border-box;
+    padding: 10px 12px; background: var(--tile); color: #fff; font-size: .85rem; line-height: 1.35; box-shadow: 3px 3px 0 rgba(0, 0, 0, .35);
+    animation: tip-in .25s ease-out;
+  }
+  .tip-ovl b { display: block; font-family: var(--display); font-weight: 500; margin-bottom: 2px; }
+  .tip-ovl::after { content: ''; position: absolute; top: -8px; left: calc(var(--sipka, 50%) - 8px); border: 8px solid transparent; border-top: 0; border-bottom-color: var(--tile); }
+  @keyframes tip-in { from { opacity: 0; transform: translateY(-6px); } }
   .ovl-skryte .card { bottom: 0; padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
   .folded .izomapa-slot-tabs { left: auto; }
   .izomapa-slot-tabs > button { border-left: 2px solid var(--edge); border-right: 0; }
