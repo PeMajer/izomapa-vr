@@ -259,8 +259,20 @@
     } catch {}
   }
 
+  // ?letadla=ukazka: vymyšlená letadla, která přelétají nad mapou dokola (bez prostředníka, na vyzkoušení vzhledu a sledování)
+  const UKAZKA = /[?&]letadla=ukazka/.test(location.search);
   function stepPlanes(dt, now) {
-    if (!PLANES.off && now - PLANES.lastFetch > 20000) {
+    if (UKAZKA) {
+      if (!PLANES.list.size) [['ukazka1', 'UKÁZKA 1', 'A320', 'Airbus A320 (ukázka)', 'jet', 10600, 820, 70, -3200, -1200],
+        ['ukazka2', 'UKÁZKA 2', 'C172', 'Cessna 172 (ukázka)', 'light', 900, 190, 300, 1800, -900],
+        ['ukazka3', 'UKÁZKA 3', 'B738', 'Boeing 737-800 (ukázka)', 'jet', 11300, 850, 200, 600, 3200]]
+        .forEach(([id, callsign, model, name, cat, alt, kmh, track, x, y]) => PLANES.list.set(id, { id, callsign, model, name, cat, alt, speed: kmh / 3.6, track, x, y, lon: 0, lat: 0, lastSeen: now, trail: [] }));
+      PLANES.lastFetch = now;
+      for (const p of PLANES.list.values()) {
+        p.lastSeen = now;
+        if (Math.hypot(p.x, p.y) > 4500) { p.x = -p.x * 0.95; p.y = -p.y * 0.95; p.trail = []; }   // za okrajem mapy znovu z druhé strany
+      }
+    } else if (!PLANES.off && now - PLANES.lastFetch > 20000) {
       PLANES.lastFetch = now;
       fetchFlights();
     }
@@ -380,7 +392,8 @@
       const k = ((Math.round(Math.atan2(Math.cos(rad), Math.sin(rad)) / (Math.PI * 2) * NDIR) % NDIR) + NDIR) % NDIR;
       const spr = planeSprite(p.cat, k, planeLiv(p));
 
-      const sW = Math.max(16, Math.round(spr.c.width * sx)), sH = Math.max(16, Math.round(spr.c.height * sx));
+      const sMin = p.cat === 'jet' ? 30 : 22;                              // při oddálení nejmenší velikost, ať je letadlo vidět i nad celou mapou
+      const sW = Math.max(sMin, Math.round(spr.c.width * sx)), sH = Math.max(sMin, Math.round(spr.c.height * sx));
       const scR = sW / spr.c.width;
       const imgX = Math.round(X_pl + spr.x0 * scR), imgY = Math.round(Y_pl + spr.y0 * scR);
       for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) ctx.drawImage(spr.sil, imgX + dx, imgY + dy, sW, sH);   // obrys, aby bylo letadlo vidět i nad sněhem
@@ -420,9 +433,9 @@
       // 4. Štítek letu na hover / follow
       const isHovered = PLANES.hover && PLANES.hover.id === id;
       const isFollowed = PLANES.follow === id;
-      if (isHovered || isFollowed || sx > 0.42) {
+      {                                                                  // štítek vždy, při oddálení jen volací znak
         ctx.font = '700 12px "Atkinson Hyperlegible", system-ui, sans-serif';
-        const txt = `✈️ ${p.callsign}${p.model ? ' · ' + p.model : ''} · ${Math.round(p.alt)} m`;
+        const txt = isHovered || isFollowed || sx > 0.42 ? `✈️ ${p.callsign}${p.model ? ' · ' + p.model : ''} · ${Math.round(p.alt)} m` : `✈️ ${p.callsign}`;
         const tw = Math.ceil(ctx.measureText(txt).width) + 12;
         const tagX = X_pl, tagY = Y_pl - Math.round(sH / 2) - 14;
         ctx.fillStyle = 'rgba(22, 25, 31, 0.88)';
