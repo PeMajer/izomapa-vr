@@ -1,13 +1,28 @@
 @media (max-width: 640px) {
-  .menu-btn { display: inline-block; min-width: 56px; min-height: 44px; }
-  .head-btns { gap: 4px; }
-  .help-btn { width: 40px; height: 44px; }
+  .menu-btn { display: inline-block; min-width: 56px; min-height: 40px; }
+  .head-btns { gap: 4px; flex: none; }
+  .help-btn { width: 40px; height: 40px; }
+  .mob-btn { display: inline-grid; place-items: center; width: 40px; height: 40px; padding: 0; }
+  .mob-btn .ico { width: 20px; height: 20px; }
+  .mob-btn[hidden] { display: none; }
+  .mob-btn[aria-pressed="true"] { background: var(--tile); }
   .panel.closed > :not(.head) { display: none; }
-  .panel { padding: 10px 12px; gap: 12px; max-height: calc(100% - 100px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); }
+  /* hlavička přilepená nahoru přes celou šířku: co nejvíc místa pro mapu */
+  .panel {
+    top: 0; left: 0; right: 0; width: 100%; border-width: 0 0 2px; box-shadow: 0 3px 0 rgba(0, 0, 0, .3);
+    padding: calc(6px + env(safe-area-inset-top, 0px)) max(10px, env(safe-area-inset-right, 0px)) 6px max(10px, env(safe-area-inset-left, 0px));
+    gap: 12px; max-height: calc(100% - 64px - env(safe-area-inset-bottom, 0px));
+  }
+  .head { align-items: center; }
+  .head > div:first-child { min-width: 0; }
   .panel.closed .sub { display: none; }
-  h1 { font-size: 1.2rem; }
+  h1 { font-size: 1rem; line-height: 1.15; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .minimap, .fold { display: none; }
-  .izomapa-slot-tabs { left: auto; right: 0; top: calc(env(safe-area-inset-top, 0px) + 84px); align-items: flex-end; }
+  .izomapa-slot-tabs { left: auto; right: 0; top: calc(env(safe-area-inset-top, 0px) + 64px); align-items: flex-end; }
+  /* tlačítko Skrýt ovládání v hlavičce: jen mapa a hlavička */
+  .ovl-skryte .izomapa-slot-tabs, .ovl-skryte .controls, .ovl-skryte .mbar { display: none; }
+  body:has(.panel:not(.closed)) .controls, body:has(.panel:not(.closed)) .izomapa-slot-tabs { display: none; }   /* otevřené menu přes celou šířku */
+  .ovl-skryte .card { bottom: 0; padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
   .folded .izomapa-slot-tabs { left: auto; }
   .izomapa-slot-tabs > button { border-left: 2px solid var(--edge); border-right: 0; }
   .izomapa-slot-tabs > [data-popis]::after { left: auto; right: calc(100% + 8px); }

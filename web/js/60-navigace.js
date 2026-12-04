@@ -131,5 +131,24 @@
   new ResizeObserver(() => document.documentElement.style.setProperty('--pw', $('panel').offsetWidth + 'px')).observe($('panel'));
   try { if (localStorage.getItem('izo-fold') === '1' && !isMobile()) setFold(true); } catch {}
   if (isMobile()) { setMenu(false); $('placesBox').open = false; }
+  // mobil: Skrýt ovládání (sloupec ikon, zoom, spodní lišta; stav si pamatuje prohlížeč) a Celá obrazovka. Safari na iPhonu
+  // celou obrazovku stránce nedovolí: tam tlačítko otevře návod Přidat na plochu (mapa z plochy běží bez lišt prohlížeče)
+  function setOvl(skryt) {
+    document.body.classList.toggle('ovl-skryte', skryt);
+    const t = skryt ? 'Ukázat ovládání' : 'Skrýt ovládání';
+    $('ovlBtn').setAttribute('aria-pressed', String(skryt)); $('ovlBtn').title = t; $('ovlBtn').setAttribute('aria-label', t);
+    try { localStorage.setItem('izo-ovl', skryt ? '1' : '0'); } catch {}
+  }
+  $('ovlBtn').addEventListener('click', () => setOvl(!document.body.classList.contains('ovl-skryte')));
+  try { if (localStorage.getItem('izo-ovl') === '1') setOvl(true); } catch {}
+  {
+    const de = document.documentElement, fs = document.fullscreenEnabled && (de.requestFullscreen || de.webkitRequestFullscreen);
+    if (matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || navigator.standalone) $('fullBtn').hidden = true;
+    $('fullBtn').addEventListener('click', () => {
+      if (!fs) { $('plochaBtn').click(); return; }
+      if (document.fullscreenElement) document.exitFullscreen?.(); else fs.call(de, { navigationUI: 'hide' })?.catch?.(() => $('plochaBtn').click());
+    });
+    addEventListener('fullscreenchange', () => { const t = document.fullscreenElement ? 'Zavřít celou obrazovku' : 'Celá obrazovka'; $('fullBtn').title = t; $('fullBtn').setAttribute('aria-label', t); });
+  }
   $('l-labels').addEventListener('change', (e) => $('map').classList.toggle('nolabels', !e.target.checked));
 

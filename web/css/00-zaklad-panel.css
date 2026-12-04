@@ -52,7 +52,7 @@ h1 { margin: 0; font-family: var(--display); font-weight: 500; font-size: 1.75re
 h1 span { color: var(--tile); }
 .sub { margin: 4px 0 0; color: var(--muted); font-size: .82rem; line-height: 1.4; }
 .label { font-family: var(--display); font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; color: var(--grass); margin: 0 0 6px; }
-.menu-btn { display: none; }
+.menu-btn, .mob-btn { display: none; }
 button { font: inherit; color: inherit; }
 .px-btn {
   cursor: pointer; background: var(--panel-2); border: 2px solid var(--edge); padding: 6px 8px; color: var(--ink);
