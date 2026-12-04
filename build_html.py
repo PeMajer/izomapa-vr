@@ -81,6 +81,9 @@ def postav_stranku(M, html_out='site/index.html', og_cesta='og.jpg', je_obec=Fal
     fill = {
         'TITULEK': E(M['titulek']), 'POPIS': E(M['popis']), 'MESTO': E(M['nazev']), 'H1_A': E(M['h1'][0]), 'H1_B': E(M['h1'][1]),
         'PODTITUL': E(M['podtitul']),
+        # nepovinný seznam „Co v mapě najdete“ v okně O mapě (mesto.json "funkce": [{"ikona", "nazev", "text"}])
+        'FUNKCE': ('<h3>Co v mapě najdete</h3>\n  <ul class="funkce">' + ''.join(
+            f'<li>{E(f.get("ikona", ""))} <b>{E(f["nazev"])}:</b> {E(f["text"])}</li>' for f in M['funkce']) + '</ul>') if M.get('funkce') else '',
         # vlastní font názvů obcí a částí (mesto.json "font_nazvu": název z Google Fonts, "font_nazvu_velikost": násobek)
         'FONT_NAZVU_GF': ('&family=' + M['font_nazvu'].replace(' ', '+')) if M.get('font_nazvu') else '',
         'FONT_NAZVU': (f'"{M["font_nazvu"]}", ' if M.get('font_nazvu') else '') + 'var(--display)',
