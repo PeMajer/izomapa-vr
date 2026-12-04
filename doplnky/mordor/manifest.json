@@ -1,0 +1,11 @@
+{
+  "id": "mordor",
+  "name": "Mordor",
+  "version": "1.0.0",
+  "description": "Žert: místo vybraných domů vyrostou věže z Pána prstenů. Barad-dûr s ohnivým okem v pustině z popela s lávovými puklinami a sopkou; Oko se rozhlíží po okolních domech oranžovo-rudým kuželem světla a zírá na kurzor. Orthanc v kruhové hradbě Železného pasu s kovárnami, skřety, prapory Bílé ruky, Sarumanem s palantírem a hejnem havranů (volitelný klíč isengard). Jen v prohlížeči (dlaždice se nemění), přepínač na konci Vrstev (název z dat), v adrese ?mordor=1.",
+  "hook": "overlay_hook.py",
+  "scripts": [
+    "mordor.js",
+    "isengard.js"
+  ]
+}
